@@ -54,7 +54,7 @@ Commands:
   nixgl                Install nixGL
   theme                Install Qogir themes
   windows-terminal     Add Git Bash profile to Windows Terminal
-  update               Update Nix, channels, flake lock, and Home Manager
+  update               Update flake inputs and apply dotfiles (also update legacy Linux Nix packages)
   kanata [target]      Prepare, install, and start Kanata for the current platform
                          targets: linux, other, arch, macos, windows
   opencode [install|help|update] Install tools or update selected Skills and npm MCPs

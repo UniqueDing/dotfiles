@@ -113,9 +113,17 @@ update_nix() {
         echo "error: unsupported platform for Nix update: $(uname -s)" >&2
         return 1
     fi
-    nix-channel --update
-    nix-env -iA nixpkgs.nix
-    nix-env -iA nixpkgs.home-manager
+    local profile="$HOME/.nix-profile"
+    if [[ ! -e "$profile" ]]; then
+        profile="${XDG_STATE_HOME:-$HOME/.local/state}/nix/profiles/profile"
+    fi
+    if [[ -f "$profile/manifest.json" ]]; then
+        echo "Skipping legacy channel and CLI package updates for the nix profile; updating flake inputs instead."
+    else
+        nix-channel --update
+        nix-env -iA nixpkgs.nix
+        nix-env -iA nixpkgs.home-manager
+    fi
     nix flake update --flake "path:$DOTFILES_DIR" || return 1
     nix --version
 }
