@@ -8,6 +8,50 @@
     "@mohak34/opencode-notifier@0.8.2"
   ],
   "providers": {
+    "qwen-maas": {
+      "name": "Qwen MaaS",
+      "package": "@opencode/ai/providers/openai-compatible",
+      "settings": {
+        "baseURL": "{env:QWEN_MAAS_BASE_URL}",
+        "apiKey": "{env:QWEN_MAAS_API_KEY}"
+      },
+      "models": {
+        "qwen3.8-flash": {
+          "name": "Qwen3.8 Flash"
+        }
+      }
+    },
+    "basalt": {
+      "name": "Basalt LAN",
+      "package": "@opencode/ai/providers/openai-compatible",
+      "settings": {
+        "baseURL": "http://192.168.0.45:47832/v1"
+      },
+      "models": {
+        "qwen3.8-flash-next-q2_0": {
+          "modelID": "qwen3.8-flash-next-q2_0",
+          "name": "Basalt Qwen3.8 Q2_0 (256K)",
+          "capabilities": {
+            "tools": true,
+            "input": ["text", "image"],
+            "output": ["text"]
+          },
+          "compatibility": {
+            "maxTokensField": "max_tokens",
+            "reasoningField": "reasoning_content"
+          },
+          "body": {
+            "reasoning_effort": "medium",
+            "max_tokens": 8192
+          },
+          "limit": {
+            "context": 262144,
+            "input": 253952,
+            "output": 8192
+          }
+        }
+      }
+    },
     "zhipuai-coding-plan": {
       "settings": {
         "baseURL": "https://open.bigmodel.cn/api/coding/paas/v4",
