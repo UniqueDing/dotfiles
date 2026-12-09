@@ -203,6 +203,7 @@ launchd_query() {
         esac
     fi
 }
+existing_ids=()
 for id in "${ids[@]}"; do
     path=$(service_path "$id")
     label=$(service_label "$id")
@@ -211,13 +212,20 @@ for id in "${ids[@]}"; do
         drops=$(systemctl show -p DropInPaths --value "$label") || die "cannot inspect service drop-ins"
         [[ -z "$drops" && ! -e "$service_dir/$label.d" && ! -L "$service_dir/$label.d" && ! -e "/usr/lib/systemd/system/$label.d" && ! -L "/usr/lib/systemd/system/$label.d" && ! -e "/run/systemd/system/$label.d" && ! -L "/run/systemd/system/$label.d" ]] || die "service drop-in conflict: $label"
         if [[ "$action" == install ]]; then
-            [[ ! -e "$path" && ! -L "$path" && "$state" == not-found ]] || die "existing service: $label"
-            registered=$(systemctl list-unit-files --no-legend --no-pager) || die "cannot inspect service registration: $label"
-            registered=$(printf '%s\n' "$registered" | awk -v label="$label" '$1 == label { print "found" }') || die "cannot inspect service registration: $label"
-            [[ -z "$registered" ]] || die "service already registered: $label"
-            for link in "$service_dir"/*.wants/"$label" "$service_dir"/*.requires/"$label" /run/systemd/system/*.wants/"$label" /run/systemd/system/*.requires/"$label" /usr/lib/systemd/system/*.wants/"$label" /usr/lib/systemd/system/*.requires/"$label"; do
-                [[ ! -e "$link" && ! -L "$link" ]] || die "service already enabled: $label"
-            done
+            if [[ -e "$path" || -L "$path" ]]; then
+                [[ "$state" == loaded ]] || die "existing service not loaded: $label"
+                fragment=$(systemctl show -p FragmentPath --value "$label") || die "cannot inspect service fragment"
+                [[ "$fragment" == "$path" ]] || die "unexpected service fragment: $label"
+                existing_ids+=("$id")
+            else
+                [[ "$state" == not-found ]] || die "existing service: $label"
+                registered=$(systemctl list-unit-files --no-legend --no-pager) || die "cannot inspect service registration: $label"
+                registered=$(printf '%s\n' "$registered" | awk -v label="$label" '$1 == label { print "found" }') || die "cannot inspect service registration: $label"
+                [[ -z "$registered" ]] || die "service already registered: $label"
+                for link in "$service_dir"/*.wants/"$label" "$service_dir"/*.requires/"$label" /run/systemd/system/*.wants/"$label" /run/systemd/system/*.requires/"$label" /usr/lib/systemd/system/*.wants/"$label" /usr/lib/systemd/system/*.requires/"$label"; do
+                    [[ ! -e "$link" && ! -L "$link" ]] || die "service already enabled: $label"
+                done
+            fi
         else
             [[ "$state" == loaded ]] || die "service not loaded: $label"
             fragment=$(systemctl show -p FragmentPath --value "$label") || die "cannot inspect service fragment"
@@ -226,10 +234,10 @@ for id in "${ids[@]}"; do
     else
         launchd_query "$label" "$path"
         if [[ "$action" == install ]]; then
-            [[ "$job_loaded" == 0 && ! -e "$path" && ! -L "$path" ]] || die "existing service: $label"
+            [[ "$job_loaded" == 0 && ! -e "$path" && ! -L "$path" ]] || die "macOS overwrite is not supported; existing service: $label"
         fi
     fi
-    if [[ "$action" != install ]]; then
+    if [[ "$action" != install || ( "$platform" == linux && ( -e "$path" || -L "$path" ) ) ]]; then
         [[ -f "$path" && ! -L "$path" ]] || die "missing managed service: $label"
         read -r actual mode < <(statinfo "$path")
         [[ "$actual" == 0 ]] && (( (8#$mode & 022) == 0 )) || die "unsafe service: $label"
@@ -240,8 +248,26 @@ for id in "${ids[@]}"; do
             service_user=$(/usr/bin/plutil -extract UserName raw -o - "$path") || die "cannot inspect service user: $label"
         fi
         [[ "$service_user" == "$owner" ]] || die "service owner differs from configuration owner: $label"
+        if [[ "$action" == install ]]; then
+            grep -Fxq "User=$owner" "$path" || die "service file owner differs from configuration owner: $label"
+        fi
     fi
 done
+if [[ "$action" == install && ${#existing_ids[@]} -gt 0 ]]; then
+    printf 'Existing managed services to overwrite:\n'
+    for id in "${existing_ids[@]}"; do printf '  %s\n' "$(service_path "$id")"; done
+    [[ -t 0 ]] || die "overwrite requires an interactive terminal"
+    printf 'Overwrite these services? [y/N] '
+    IFS= read -r answer || die "overwrite declined"
+    [[ "$answer" == y || "$answer" == Y || "$answer" == yes || "$answer" == YES ]] || die "overwrite declined"
+    for id in "${existing_ids[@]}"; do
+        path=$(service_path "$id")
+        [[ -f "$path" && ! -L "$path" ]] || die "service changed during install: $id"
+        read -r actual mode < <(statinfo "$path")
+        [[ "$actual" == 0 ]] && (( (8#$mode & 022) == 0 )) || die "unsafe service: $id"
+        grep -Fq "remote-access-thin-v1" "$path" && grep -Fxq "User=$owner" "$path" || die "service changed during install: $id"
+    done
+fi
 if [[ "$action" != install ]]; then
     rc=0
     for id in "${ids[@]}"; do
@@ -314,6 +340,9 @@ for id in "${ids[@]}"; do
     args="-c $config/$id.toml"
     if [[ "$id" == xray ]]; then binary=$xray; args="run -c $config/xray.json"; fi
     if [[ "$platform" == linux ]]; then
+        restart_delay=
+        # Don't exhaust systemd's start limit while DNS is coming up.
+        if [[ "$id" == frpc-* ]]; then restart_delay=RestartSec=5s; fi
         cat > "$stage/$id" <<EOF
 # remote-access-thin-v1
 [Unit]
@@ -325,7 +354,7 @@ Environment=HOME=$home
 Environment=XRAY_LOCATION_ASSET=$assets
 ExecStart=$binary $args
 Restart=on-failure
-UMask=0077
+${restart_delay:+$restart_delay$'\n'}UMask=0077
 [Install]
 WantedBy=multi-user.target
 EOF
@@ -353,9 +382,20 @@ EOF
     chmod 644 "$stage/$id"
 done
 for id in "${ids[@]}"; do
-    ln "$stage/$id" "$(service_path "$id")" || die "could not register $id; earlier services or logs may remain"
+    path=$(service_path "$id")
+    found=0
+    for existing_id in "${existing_ids[@]}"; do
+        if [[ "$existing_id" == "$id" ]]; then
+            found=1
+            mv -f -- "$stage/$id" "$path" || die "could not overwrite $id; earlier changes may remain"
+            break
+        fi
+    done
+    if [[ "$found" == 0 ]]; then
+        ln "$stage/$id" "$path" || die "could not register $id; earlier services or logs may remain"
+    fi
 done
 if [[ "$platform" == linux ]]; then
     systemctl daemon-reload || die "daemon-reload failed; registered services remain"
 fi
-say "install complete; services are not enabled or started"
+say "install complete; existing service state was preserved; restart services to apply changes"
