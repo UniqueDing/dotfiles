@@ -180,9 +180,9 @@
     "zhipu": {
       "designer": {
         "mcps": [],
-        "model": "zhipuai-coding-plan/glm-5.3",
+        "model": "zhipuai-coding-plan/glm-5.4",
         "skills": [],
-        "variant": "medium"
+        "variant": "high"
       },
       "explorer": {
         "mcps": [
@@ -197,32 +197,33 @@
         "mcps": [],
         "model": "zhipuai-coding-plan/glm-5.3",
         "skills": [],
-        "variant": "medium"
+        "variant": "low"
       },
       "observer": {
         "mcps": [],
         "model": "zhipuai-coding-plan/glm-5.3-flash",
-        "skills": []
+        "skills": [],
+        "variant": "low"
       },
       "oracle": {
         "mcps": [
           "codegraph"
         ],
-        "model": "zhipuai-coding-plan/glm-5.3",
+        "model": "zhipuai-coding-plan/glm-5.4",
         "skills": [
           "simplify"
         ],
-        "variant": "xhigh"
+        "variant": "high"
       },
       "orchestrator": {
         "mcps": [
           "*"
         ],
-        "model": "zhipuai-coding-plan/glm-5.3",
+        "model": "zhipuai-coding-plan/glm-5.4",
         "skills": [
           "*"
         ],
-        "variant": "xhigh"
+        "variant": "high"
       }
     }
   }
