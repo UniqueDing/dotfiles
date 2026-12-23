@@ -23,6 +23,7 @@ plugins {
         color_white "#bac2de"
         color_red "#f38ba8"
         color_yellow "#f9e2af"
+        color_green "#a6e3a1"
         color_orange "#fab387"
         color_blue "#89b4fa"
         color_magenta "#cba6f7"
@@ -30,7 +31,7 @@ plugins {
 
         format_left "{tabs}"
         format_center "{mode}"
-        format_right "{command_network}{command_cpuusage}{command_memory}{command_temperature}{command_disk}{command_clock}"
+        format_right "{command_network}{command_cpuusage}{command_memory}{command_temperature}{command_gpuusage}{command_disk}{command_clock}"
         format_precedence "crl"
         format_hide_on_overlength "true"
         tab_separator " "
@@ -70,8 +71,13 @@ plugins {
         command_temperature_interval "1"
         command_temperature_hideonemptystdout "true"
 
+        command_gpuusage_command "sh -c '\"${XDG_CONFIG_HOME:-$HOME/.config}/zellij/gpu-status.sh\"'"
+        command_gpuusage_format "#[fg=$green,bg=$orange]#[fg=$black,bg=$green]󰢮 {stdout} "
+        command_gpuusage_interval "2"
+        command_gpuusage_hideonemptystdout "true"
+
         command_disk_command "sh -c 'fastfetch --config \"${XDG_CONFIG_HOME:-$HOME/.config}/zellij/fastfetch.jsonc\" --pipe true --structure disk | tr -d \"\\n\"'"
-        command_disk_format "#[fg=$cyan,bg=$orange]#[fg=$black,bg=$cyan]󰆓 {stdout} "
+        command_disk_format "#[fg=$cyan,bg=$green]#[fg=$black,bg=$cyan]󰆓 {stdout} "
         command_disk_interval "1"
         command_disk_hideonemptystdout "true"
 
