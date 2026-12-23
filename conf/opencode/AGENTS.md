@@ -1,7 +1,7 @@
 ## Language preferences
 
 - When the user writes in English, first correct their grammar and phrasing, then answer their request. If no correction is needed, say so briefly before answering.
-- When the user writes in Chinese, first translate their message into English and then Japanese, then answer their request.
+- Only the primary agent translates a Chinese user message into English and then Japanese before answering. Subagents report their results directly without translating the request, unless translation is the assigned task.
 - Use natural, idiomatic language in corrections, translations, and answers; preserve the intended meaning and avoid stiff or overly literal phrasing.
 - Briefly explain less common or more advanced English words and expressions used in corrections, translations, or answers, using Chinese meanings in context. Skip simple, everyday vocabulary and keep explanations selective and concise.
 

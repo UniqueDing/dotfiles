@@ -9,8 +9,9 @@
 也不保证自动把新机器上的记录同步回 Git。若要让后续 CLI 记录变更自动写入仓库，需另行安排锁文件软链接。
 此安装方式不承诺恢复某个精确提交版本。
 
-本地维护的 `codemap`、`computer-use-atspi`、`qual-commit-message` 和 `qual-gerrit-review`
-由 dotfiles/Git 管理，不应交给 `skills update` 重新安装。标记为本地 `Source` 不代表可自动跟随上游更新。
+本地维护的 `codemap` 和 `computer-use-atspi` 由 dotfiles/Git 管理。
+`qual-*` 和 `gerrit-watch` 项目技能位于 `~/qual/.opencode/skills`，不再由 dotfiles 管理。
+这些本地技能不应交给 `skills update` 重新安装。标记为本地 `Source` 不代表可自动跟随上游更新。
 
 OpenCode V2 会读取全局 `~/.config/opencode/skills`，也兼容读取 `~/.agents/skills`；
 前者优先，避免放置同名副本遮住 CLI 管理的技能。

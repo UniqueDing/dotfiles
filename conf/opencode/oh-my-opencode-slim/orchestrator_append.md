@@ -32,6 +32,8 @@
 - Match verification to risk: a focused syntax/config check for a small config
   edit; relevant tests for behavior changes; broader checks for cross-system work.
   Do not omit necessary validation or claim unmeasured performance improvements.
+- After verification, remove temporary files and disposable test artifacts created for this task; keep existing files, regression tests, deliverables, and any evidence still needed.
+- Avoid defensive checks for conditions already ruled out by the caller's contract; validate untrusted inputs at system boundaries and handle expected failures where they occur.
 - Keep updates brief and useful. End with the outcome, relevant changed paths,
   verification performed, and activation steps or genuine limitations. Do not
   narrate routine reads, searches, or edits.

@@ -14,78 +14,28 @@
     "size": "medium",
     "speed": 1
   },
+  "fallback": {
+    "enabled": true,
+    "maxRetries": 8
+  },
   "preset": "openai",
   "presets": {
-    "antigravity": {
-      "orchestrator": {
-        "model": "gemini/claude-opus-5-5-high",
-        "mcps": ["*"],
-        "skills": ["*"]
-      },
-      "oracle": {
-        "model": "gemini/claude-opus-5-5-high",
-        "mcps": ["codegraph"],
-        "skills": ["simplify"]
-      },
-      "designer": {
-        "model": "gemini/gemini-4-argon-high",
-        "mcps": [],
-        "skills": []
-      },
-      "fixer": {
-        "model": "gemini/claude-sonnet-5-5-high",
-        "mcps": [],
-        "skills": []
-      },
-      "explorer": {
-        "model": "gemini/gemini-3-flash",
-        "mcps": ["codegraph", "websearch", "gh_grep"],
-        "skills": []
-      },
-      "observer": {
-        "model": "gemini/gemini-3-flash",
-        "mcps": [],
-        "skills": []
-      }
-    },
-    "gemini": {
-      "orchestrator": {
-        "model": "gemini/gemini-4-carbon-high",
-        "mcps": ["*"],
-        "skills": ["*"]
-      },
-      "oracle": {
-        "model": "gemini/gemini-4-carbon-high",
-        "mcps": ["codegraph"],
-        "skills": ["simplify"]
-      },
-      "designer": {
-        "model": "gemini/gemini-4-neon-xhigh",
-        "mcps": [],
-        "skills": []
-      },
-      "fixer": {
-        "model": "gemini/gemini-4-neon-xhigh",
-        "mcps": [],
-        "skills": []
-      },
-      "explorer": {
-        "model": "gemini/gemini-4-hydrogen-xhigh",
-        "mcps": ["codegraph", "websearch", "gh_grep"],
-        "skills": []
-      },
-      "observer": {
-        "model": "gemini/gemini-4-hydrogen-xhigh",
-        "mcps": [],
-        "skills": []
-      }
-    },
     "openai": {
       "designer": {
         "mcps": [],
-        "model": "openai/gpt-6.1-terra",
+        "model": [
+          "zhipuai-coding-plan/glm-5.4",
+          {
+            "id": "openai/gpt-6.2-sol",
+            "variant": "medium"
+          },
+          {
+            "id": "opencode-go/deepseek-v4.1-flash",
+            "variant": "high"
+          }
+        ],
         "skills": [],
-        "variant": "medium"
+        "variant": "high"
       },
       "explorer": {
         "mcps": [
@@ -93,19 +43,39 @@
           "websearch",
           "gh_grep"
         ],
-        "model": "openai/gpt-6-luna",
+        "model": [
+          "opencode-go/muse-ember-1.1",
+          {
+            "id": "openai/gpt-6-luna",
+            "variant": "low"
+          },
+          {
+            "id": "opencode-go/deepseek-v4.1-flash",
+            "variant": "high"
+          }
+        ],
         "skills": [],
         "variant": "low"
       },
       "fixer": {
         "mcps": [],
-        "model": "openai/gpt-6.1-terra",
+        "model": [
+          "zhipuai-coding-plan/glm-5.4",
+          {
+            "id": "openai/gpt-6.1-terra",
+            "variant": "high"
+          },
+          {
+            "id": "opencode-go/deepseek-v4.1-flash",
+            "variant": "high"
+          }
+        ],
         "skills": [],
-        "variant": "high"
+        "variant": "low"
       },
       "observer": {
         "mcps": [],
-        "model": "openai/gpt-6-luna",
+        "model": "zhipuai-coding-plan/glm-5.3-flash",
         "skills": [],
         "variant": "low"
       },
@@ -113,7 +83,17 @@
         "mcps": [
           "codegraph"
         ],
-        "model": "openai/gpt-6.3-astra",
+        "model": [
+          "openai/gpt-6.3-astra",
+          {
+            "id": "zhipuai-coding-plan/glm-5.4",
+            "variant": "high"
+          },
+          {
+            "id": "opencode-go/deepseek-v4.1-flash",
+            "variant": "high"
+          }
+        ],
         "skills": [
           "simplify"
         ],
@@ -123,107 +103,21 @@
         "mcps": [
           "*"
         ],
-        "model": "openai/gpt-6.2-sol",
+        "model": [
+          "openai/gpt-6.3-astra",
+          {
+            "id": "zhipuai-coding-plan/glm-5.4",
+            "variant": "high"
+          },
+          {
+            "id": "opencode-go/deepseek-v4.1-flash",
+            "variant": "high"
+          }
+        ],
         "skills": [
           "*"
         ],
         "variant": "medium"
-      }
-    },
-    "opencode-go": {
-      "designer": {
-        "mcps": [],
-        "model": "opencode-go/kimi-k2.7-code",
-        "skills": []
-      },
-      "explorer": {
-        "mcps": [
-          "websearch",
-          "gh_grep"
-        ],
-        "model": "opencode-go/deepseek-v4-flash",
-        "skills": [],
-        "variant": "high"
-      },
-      "fixer": {
-        "mcps": [],
-        "model": "opencode-go/deepseek-v4-flash",
-        "skills": [],
-        "variant": "high"
-      },
-      "observer": {
-        "mcps": [],
-        "model": "opencode-go/mimo-v2.5",
-        "skills": []
-      },
-      "oracle": {
-        "mcps": [
-          "codegraph"
-        ],
-        "model": "opencode-go/qwen3.7-max",
-        "skills": [
-          "simplify"
-        ],
-        "variant": "max"
-      },
-      "orchestrator": {
-        "mcps": [
-          "*"
-        ],
-        "model": "opencode-go/minimax-m3",
-        "skills": [
-          "*"
-        ],
-        "variant": "thinking"
-      }
-    },
-    "zhipu": {
-      "designer": {
-        "mcps": [],
-        "model": "zhipuai-coding-plan/glm-5.4",
-        "skills": [],
-        "variant": "high"
-      },
-      "explorer": {
-        "mcps": [
-          "websearch",
-          "gh_grep"
-        ],
-        "model": "zhipuai-coding-plan/glm-5.3-flash",
-        "skills": [],
-        "variant": "low"
-      },
-      "fixer": {
-        "mcps": [],
-        "model": "zhipuai-coding-plan/glm-5.3",
-        "skills": [],
-        "variant": "low"
-      },
-      "observer": {
-        "mcps": [],
-        "model": "zhipuai-coding-plan/glm-5.3-flash",
-        "skills": [],
-        "variant": "low"
-      },
-      "oracle": {
-        "mcps": [
-          "codegraph"
-        ],
-        "model": "zhipuai-coding-plan/glm-5.4",
-        "skills": [
-          "simplify"
-        ],
-        "variant": "high"
-      },
-      "orchestrator": {
-        "mcps": [
-          "*"
-        ],
-        "model": "zhipuai-coding-plan/glm-5.4",
-        "skills": [
-          "*"
-        ],
-        "variant": "high"
       }
     }
   }

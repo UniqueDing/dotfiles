@@ -3,9 +3,13 @@
   "experimental": {
     "todo": true
   },
+  "compaction": {
+    "auto": true,
+    "buffer": "40%"
+  },
   "plugins": [
     "oh-my-opencode-slim",
-    "@mohak34/opencode-notifier@0.8.2"
+    "@mohak34/opencode-notifier"
   ],
   "providers": {
     "qwen-maas": {
@@ -18,6 +22,12 @@
       "models": {
         "qwen3.8-flash": {
           "name": "Qwen3.8 Flash"
+        },
+        "qwen4-max": {
+          "name": "Qwen4 Max",
+          "limit": {
+            "context": 1024000,
+          }
         }
       }
     },
@@ -28,9 +38,9 @@
         "baseURL": "http://192.168.0.45:47832/v1"
       },
       "models": {
-        "qwen3.8-flash-next-q2_0": {
-          "modelID": "qwen3.8-flash-next-q2_0",
-          "name": "Basalt Qwen3.8 Q2_0 (256K)",
+        "Qwen4-35B-A3B": {
+          "modelID": "Qwen4-35B-A3B",
+          "name": "Basalt Qwen4-35B-A3B NVFP4",
           "capabilities": {
             "tools": true,
             "input": ["text", "image"],
@@ -45,8 +55,8 @@
             "max_tokens": 8192
           },
           "limit": {
-            "context": 262144,
-            "input": 253952,
+            "context": 307200,
+            "input": 299008,
             "output": 8192
           }
         }
@@ -103,8 +113,10 @@
       "package": "aisdk:@ai-sdk/openai",
       "settings": {
         "baseURL": "{env:OPENAI_API_BASE}",
-        "apiKey": "{env:OPENAI_API_KEY}"
-
+        "apiKey": "{env:OPENAI_API_KEY}",
+        "compaction": {
+          "type": "native"
+        }
       }
     }
   },
@@ -168,7 +180,7 @@
     { "action": "shell", "resource": "kill *", "effect": "ask" },
     { "action": "shell", "resource": "pkill *", "effect": "ask" },
     { "action": "shell", "resource": "dd *", "effect": "ask" },
-    { "action": "computeruse_*", "resource": "*", "effect": "ask" }
+    { "action": "computeruse_*", "resource": "*", "effect": "ask" },
   ],
   "agents": {
     "build": {
