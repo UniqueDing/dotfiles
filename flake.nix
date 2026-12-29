@@ -8,10 +8,9 @@
     nix-darwin.inputs.nixpkgs.follows = "nixpkgs";
     nixpkgs.url = "github:NixOS/nixpkgs/nixos-unstable";
     flake-utils.url = "github:numtide/flake-utils";
-    hermes-agent.url = "git+https://github.com/NousResearch/hermes-agent.git?shallow=1";
   };
 
-  outputs = inputs @ { flake-utils, home-manager, nix-darwin, nixpkgs, hermes-agent, ... }:
+  outputs = inputs @ { flake-utils, home-manager, nix-darwin, nixpkgs, ... }:
     flake-utils.lib.eachDefaultSystemPassThrough (system:
       let
         pkgs = nixpkgs.legacyPackages.${system};
@@ -47,7 +46,7 @@
             }
           ];
           extraSpecialArgs = {
-            inherit confPath hermes-agent;
+            inherit confPath;
           };
         };
         homeConfigurations.app = home-manager.lib.homeManagerConfiguration {
@@ -71,7 +70,7 @@
             }
           ];
           extraSpecialArgs = {
-            inherit confPath hermes-agent;
+            inherit confPath;
           };
         };
       }
@@ -103,7 +102,7 @@
 
               home-manager.useGlobalPkgs = true;
               home-manager.useUserPackages = true;
-              home-manager.extraSpecialArgs = { inherit confPath hermes-agent; };
+              home-manager.extraSpecialArgs = { inherit confPath; };
               home-manager.users.uniqueding = {
                 home.username = "uniqueding";
                 home.homeDirectory = "/Users/uniqueding";

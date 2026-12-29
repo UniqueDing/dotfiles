@@ -1,4 +1,4 @@
-{ config, lib, pkgs, confPath, hermes-agent, ... }:
+{ config, lib, pkgs, confPath, ... }:
 
 let
   # OpenTUI loads libxcb.so.1 dynamically for native X11 clipboard access.
@@ -23,7 +23,6 @@ in {
     opencodeWithClipboard
     codegraph
     skills
-    hermes-agent.packages.${pkgs.stdenv.hostPlatform.system}.minimal
   ];
 
   systemd.user.services.opencode-serve = lib.mkIf pkgs.stdenv.isLinux {
