@@ -17,6 +17,7 @@ conf/rime/build
 conf/rime/user.yaml
 conf/rime/installation.yaml
 conf/rime/*.userdb
+/conf/rime/*.userdb.old/
 conf/rime/sync
 conf/hypr/hyprland.conf
 conf/tmux/plugins
@@ -31,10 +32,12 @@ local.nix
 pkg_target
 /docs/
 /.omo/
+/.memory/
 /.slim/deepwork/
 /kanata/controller/target/
 
 # OpenCode local overrides and generated/runtime content.
+/conf/opencode/private/
 /conf/opencode/skills/qual*/
 conf/opencode/opencode.local.jsonc
 conf/opencode/service.json
@@ -50,7 +53,6 @@ conf/opencode/*.sqlite
 conf/opencode/*.sqlite3
 conf/opencode/auth.json
 conf/opencode/state/
-conf/opencode/opencode-notifier-state.json
 conf/opencode/cache/
 conf/opencode/runtime/
 conf/opencode/.oh-my-opencode-slim/
