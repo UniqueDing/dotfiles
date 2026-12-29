@@ -10,6 +10,9 @@ if [[ "$(uname -s)" == Darwin ]]; then
   fi
 elif [[ -r /home/uniqueding/.nix-profile/etc/profile.d/nix.sh ]]; then
   source /home/uniqueding/.nix-profile/etc/profile.d/nix.sh
+  if [[ -x "$HOME/.brew/bin/brew" ]]; then
+    eval "$("$HOME/.brew/bin/brew" shellenv)"
+  fi
 fi
 
 source $CONFIG_PATH/init.zsh

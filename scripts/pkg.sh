@@ -50,7 +50,6 @@ package_list_contains() {
 
 install_deepin_packages() {
     local package_file="$DOTFILES_DIR/package/deepin.list"
-    local brew_installer
 
     if [[ ! -f "$package_file" ]]; then
         echo "error: deepin.list not found" >&2
@@ -61,12 +60,9 @@ install_deepin_packages() {
     echo "deb https://pro-store-packages.uniontech.com/appstore eagle-pro appstore" | sudo tee /etc/apt/sources.list.d/appstoreuos.list || return 1
     without_nix_env sudo apt update || return 1
     if ! homebrew_bin >/dev/null 2>&1; then
-        printf '%s\n' 'Homebrew is missing; installing with the official installer.'
+        printf '%s\n' 'Homebrew is missing; installing to ~/.brew.'
         without_nix_env sudo apt install -y build-essential procps curl file git || return 1
-        brew_installer="$(without_nix_env curl --fail --silent --show-error --location \
-            https://raw.githubusercontent.com/Homebrew/install/HEAD/install.sh)" || return 1
-        [[ -n "$brew_installer" ]] || { echo 'error: Homebrew installer download was empty' >&2; return 1; }
-        without_nix_env /bin/bash -c "$brew_installer" || return 1
+        homebrew_install || return 1
         homebrew_bin >/dev/null || return 1
     fi
     if ((${#PACKAGE_LIST[@]} > 0)); then

@@ -471,7 +471,7 @@ kanata_linux_install() (
         runtime_binary="$KANATA_SYSTEM_BINARY"
     fi
     if homebrew_is_deepin; then
-        controller="$(kanata_linux_homebrew_binary uniqueding/dotfiles/kanata-controller kanata-controller)" || return 1
+        controller="$(kanata_linux_homebrew_binary kanata-controller kanata-controller)" || return 1
         kanata_linux_native_elf "$controller" || return 1
     else
         controller="$(kanata_linux_build_controller "$work")" || return 1
@@ -678,7 +678,7 @@ kanata_macos_install_vhid_daemon() {
 
 kanata_macos_controller() {
     local prefix binary
-    prefix="$(homebrew_prefix uniqueding/dotfiles/kanata-controller)" || return 1
+    prefix="$(homebrew_prefix kanata-controller)" || return 1
     binary="$prefix/bin/kanata-controller"
     [[ -f "$binary" && -x "$binary" ]] || { kanata_error 'Homebrew kanata-controller is missing'; return 1; }
     kanata_macos_native_binary "$binary" || return 1

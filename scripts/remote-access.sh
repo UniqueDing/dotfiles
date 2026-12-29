@@ -64,9 +64,9 @@ if [[ "$platform" == linux ]]; then
             frpc=/usr/bin/frpc
             assets=/usr/share/xray;;
         deepin)
-            xray=/home/linuxbrew/.linuxbrew/opt/xray/libexec/xray
-            frpc=/home/linuxbrew/.linuxbrew/opt/frpc/bin/frpc
-            assets=/home/linuxbrew/.linuxbrew/opt/xray/share/xray;;
+            xray=$home/.brew/opt/xray/libexec/xray
+            frpc=$home/.brew/opt/frpc/bin/frpc
+            assets=$home/.brew/opt/xray/share/xray;;
         *) die "Linux supports Deepin and Arch only";;
     esac
     home_parent=/home
