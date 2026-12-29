@@ -16,5 +16,9 @@
 
 (defalias
   cmod3 rctl
-  shot prnt
+  ;; Left Alt takes precedence if both Alt and Shift are held.
+  shot (switch
+    ((input real lalt)) (unmod lctl lsft prnt) break
+    ((or (input real lsft) (input real rsft))) (unmod lsft prnt) break
+    () (unmod lctl prnt) break)
 )

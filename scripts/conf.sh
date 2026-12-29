@@ -69,7 +69,31 @@ link_linux_configs() {
     ln -sfn "$CONF_DIR/environment.d/fcitx.env" "$HOME/.config/environment.d/fcitx.env"
     ln -sfn "$CONF_DIR/fcitx5/themes"           "$HOME/.local/share/fcitx5/themes"
     link_rime_configs "$HOME/.local/share/fcitx5/rime"
+    configure_sharex linux || return 1
     #ln -sfn $HOME/dotfiles/conf/rime $HOME/.config/ibus/rime
+}
+
+configure_sharex() {
+    local platform="$1" dir app hotkeys tmp
+    local src="$CONF_DIR/sharex"
+    case "$platform" in
+        macos) dir="$HOME/Documents/ShareX" ;;
+        linux) dir="${XDG_CONFIG_HOME:-$HOME/.config}/ShareX" ;;
+        *) return 0 ;;
+    esac
+    app="$dir/ApplicationConfig.json"
+    hotkeys="$dir/HotkeysConfig.json"
+    if [[ -L "$app" || -L "$hotkeys" ]]; then
+        printf 'Refusing ShareX config symlink.\n' >&2
+        return 1
+    fi
+    [[ -f "$app" ]] || return 0
+    pgrep -x ShareX >/dev/null && return 0
+    # https://github.com/ShareX/ShareX/issues/9457
+    tmp="$(mktemp "$dir/.sharex.XXXXXX")" || return 1
+    jq -se '.[0] * .[1]' "$app" "$src/application.json" > "$tmp" || { rm -f "$tmp"; return 1; }
+    mv "$tmp" "$app" || return 1
+    cp "$src/hotkeys-$platform.json" "$hotkeys"
 }
 
 link_ghostty_configs() {
@@ -173,6 +197,7 @@ link_ghostty_configs() {
 link_macos_configs() {
     link_ghostty_configs macos || return 1
     link_rime_configs "$HOME/Library/Rime"
+    configure_sharex macos || return 1
     mkdir -p "$HOME/.config/linearmouse"
 
     ln -sfn "$CONF_DIR/macos/linearmouse/linearmouse.json" \

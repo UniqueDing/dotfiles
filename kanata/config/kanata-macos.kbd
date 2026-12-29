@@ -22,5 +22,9 @@
 (defalias
   remote-command (switch ((input virtual com.parallels.desktop.console)) rctl break ((input virtual com.oray.sunlogin.macclient)) rctl break () lmet break)
   cmod3 @remote-command
-  shot M-S-4
+  ;; Left Option selects GIF recording; right Option controls the number layer.
+  shot (switch
+    ((input real lalt)) (unmod lalt lsft 6) break
+    ((or (input real lsft) (input real rsft))) (unmod lalt lsft 5) break
+    () (unmod lalt lsft 4) break)
 )

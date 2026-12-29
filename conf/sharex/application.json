@@ -1,0 +1,15 @@
+{
+  "DefaultTaskSettings": {
+    "AfterCaptureJob": "CopyImageToClipboard, SaveImageToFile",
+    "CaptureSettings": {
+      "RegionCaptureOptions": {
+        "QuickCapture": false,
+        "UseCustomToolbarButtonSize": true,
+        "ToolbarButtonSize": 72
+      },
+      "ScreenRecordFPS": 30,
+      "GIFFPS": 15,
+      "ScreenRecordShowCursor": true
+    }
+  }
+}
