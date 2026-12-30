@@ -146,16 +146,10 @@
       "firefox": {
         "type": "local",
         "command": [
-          "npx",
-          "-y",
-          "@mozilla/firefox-devtools-mcp@0.10.5",
-          "--connect-existing",
-          "--marionette-port",
-          "2828",
-          "--tool-preset",
-          "slim"
+          "bash",
+          "{env:HOME}/.config/opencode/scripts/firefox-mcp.sh"
         ],
-        "disabled": true
+        "disabled": false
       }
     }
   },
