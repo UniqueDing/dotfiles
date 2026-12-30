@@ -1,0 +1,494 @@
+diff --git a/package-lock.json b/package-lock.json
+index f1f05fb..7e975bc 100644
+--- a/package-lock.json
++++ b/package-lock.json
+@@ -11,3 +11,4 @@
+       "dependencies": {
+-        "@modelcontextprotocol/sdk": "^1.30.0"
++        "@modelcontextprotocol/sdk": "^1.30.0",
++        "pngjs": "^7.0.0"
+       },
+@@ -18,2 +19,3 @@
+         "@types/node": "^22.7.5",
++        "@types/pngjs": "^6.0.5",
+         "@vitest/coverage-v8": "^3.2.4",
+@@ -1014,2 +1016,12 @@
+     },
++    "node_modules/@types/pngjs": {
++      "version": "6.0.5",
++      "resolved": "https://registry.npmjs.org/@types/pngjs/-/pngjs-6.0.5.tgz",
++      "integrity": "sha512-0k5eKfrA83JOZPppLtS2C7OUtyNAl2wKNxfyYl9Q5g9lPkgBl/9hNyAu6HuEH2J4XmIv2znEpkDd0SaZVxW6iQ==",
++      "dev": true,
++      "license": "MIT",
++      "dependencies": {
++        "@types/node": "*"
++      }
++    },
+     "node_modules/@vitest/coverage-v8": {
+@@ -2500,2 +2512,11 @@
+     },
++    "node_modules/pngjs": {
++      "version": "7.0.0",
++      "resolved": "https://registry.npmjs.org/pngjs/-/pngjs-7.0.0.tgz",
++      "integrity": "sha512-LKWqWJRhstyYo9pGvgor/ivk2w94eSjE3RGVuzLGlr3NmD8bf7RcYGze1mNdEHRP6TRP6rMuDHk5t44hnTRyow==",
++      "license": "MIT",
++      "engines": {
++        "node": ">=14.19.0"
++      }
++    },
+     "node_modules/postcss": {
+diff --git a/package.json b/package.json
+index b560c91..2c5d317 100644
+--- a/package.json
++++ b/package.json
+@@ -46,3 +46,4 @@
+   "dependencies": {
+-    "@modelcontextprotocol/sdk": "^1.30.0"
++    "@modelcontextprotocol/sdk": "^1.30.0",
++    "pngjs": "^7.0.0"
+   },
+@@ -50,2 +51,3 @@
+     "@types/node": "^22.7.5",
++    "@types/pngjs": "^6.0.5",
+     "@vitest/coverage-v8": "^3.2.4",
+diff --git a/src/mouse.test.ts b/src/mouse.test.ts
+index 04599c3..52cdff3 100644
+--- a/src/mouse.test.ts
++++ b/src/mouse.test.ts
+@@ -3,2 +3,3 @@ import * as exec from "./exec.js";
+ import { qmpEventsForTest, sendMouse } from "./mouse.js";
++import { resetQmpProbeCacheForTest } from "./qmp.js";
+ import * as display from "./display.js";
+@@ -12,3 +13,6 @@ vi.mock("./libvirt.js", () => ({
+ describe("mouse actions", () => {
+-  beforeEach(() => vi.resetAllMocks());
++  beforeEach(() => {
++    vi.resetAllMocks();
++    resetQmpProbeCacheForTest();
++  });
+ 
+@@ -35,7 +39,5 @@ describe("mouse actions", () => {
+       .mockResolvedValueOnce({ stdout: '{"return":{}}', stderr: "" });
+-    vi.mocked(display.displayEndpoint).mockResolvedValue({
+-      display: "spice://127.0.0.1:5900", protocol: "spice", host: "127.0.0.1", port: 5900
+-    });
+-    const result = await sendMouse({ nameOrUuid: "vm", action: "move", x: 0.1, y: 0.2, backend: "qmp" });
+-    expect(result).toMatchObject({ ok: true, backend: "qmp", action: "move", head: 0, display: "spice://127.0.0.1:5900" });
++    const result = await sendMouse({ nameOrUuid: "vm-move", action: "move", x: 0.1, y: 0.2, backend: "qmp" });
++    expect(result).toMatchObject({ ok: true, backend: "qmp", action: "move", head: 0, display: undefined });
++    expect(display.displayEndpoint).not.toHaveBeenCalled();
+     expect(vi.mocked(exec.sh).mock.calls).toHaveLength(4);
+@@ -46,2 +48,61 @@ describe("mouse actions", () => {
+ 
++  it.each(["left", "middle", "right"] as const)("sends a %s click in two QMP batches", async button => {
++    vi.mocked(exec.sh)
++      .mockResolvedValueOnce({ stdout: "", stderr: "" })
++      .mockResolvedValueOnce({ stdout: '{"return":[{"name":"input-send-event"}]}', stderr: "" })
++      .mockResolvedValueOnce({ stdout: '{"return":[{"name":"tablet","absolute":true}]}', stderr: "" })
++      .mockResolvedValueOnce({ stdout: '{"return":{}}', stderr: "" })
++      .mockResolvedValueOnce({ stdout: '{"return":{}}', stderr: "" });
++
++    await expect(sendMouse({
++      nameOrUuid: `vm-click-${button}`, action: "click", x: 0.5, y: 0.25, button, backend: "qmp"
++    })).resolves.toMatchObject({ ok: true, backend: "qmp", action: "click", button });
++
++    const calls = vi.mocked(exec.sh).mock.calls;
++    expect(calls).toHaveLength(5);
++    expect(JSON.parse(calls[3][1][5])).toEqual({
++      execute: "input-send-event",
++      arguments: { events: [
++        { type: "abs", data: { axis: "x", value: 16384 } },
++        { type: "abs", data: { axis: "y", value: 8192 } },
++        { type: "btn", data: { button, down: true } }
++      ] }
++    });
++    expect(JSON.parse(calls[4][1][5])).toEqual({
++      execute: "input-send-event",
++      arguments: { events: [{ type: "btn", data: { button, down: false } }] }
++    });
++  });
++
++  it("retries only the release once and propagates the original release error", async () => {
++    vi.mocked(exec.sh)
++      .mockResolvedValueOnce({ stdout: "", stderr: "" })
++      .mockResolvedValueOnce({ stdout: '{"return":[{"name":"input-send-event"}]}', stderr: "" })
++      .mockResolvedValueOnce({ stdout: '{"return":[{"name":"tablet","absolute":true}]}', stderr: "" })
++      .mockResolvedValueOnce({ stdout: '{"return":{}}', stderr: "" })
++      .mockResolvedValueOnce({ stdout: '{"error":{"desc":"original release error"}}', stderr: "" })
++      .mockResolvedValueOnce({ stdout: '{"error":{"desc":"retry release error"}}', stderr: "" });
++
++    await expect(sendMouse({
++      nameOrUuid: "vm-release-error", action: "click", x: 0.5, y: 0.25, button: "left", backend: "qmp"
++    })).rejects.toMatchObject({ code: "QMP_UNAVAILABLE", message: "original release error" });
++
++    const calls = vi.mocked(exec.sh).mock.calls;
++    expect(calls).toHaveLength(6);
++    expect(JSON.parse(calls[3][1][5])).toEqual({
++      execute: "input-send-event",
++      arguments: { events: [
++        { type: "abs", data: { axis: "x", value: 16384 } },
++        { type: "abs", data: { axis: "y", value: 8192 } },
++        { type: "btn", data: { button: "left", down: true } }
++      ] }
++    });
++    const release = {
++      execute: "input-send-event",
++      arguments: { events: [{ type: "btn", data: { button: "left", down: false } }] }
++    };
++    expect(JSON.parse(calls[4][1][5])).toEqual(release);
++    expect(JSON.parse(calls[5][1][5])).toEqual(release);
++  });
++
+   it("rejects invalid buttons and scrolls", () => {
+diff --git a/src/mouse.ts b/src/mouse.ts
+index 33b948a..758c7b1 100644
+--- a/src/mouse.ts
++++ b/src/mouse.ts
+@@ -4,3 +4,3 @@ import { absoluteCoordinate, pixelCoordinate, probeQmp, sendQmpInput, type QmpBu
+ import { requireRunningDomain } from "./libvirt.js";
+-import { displayEndpoint } from "./display.js";
++import { displayEndpoint, type DisplayEndpoint } from "./display.js";
+ import { callSpiceHelper, parseSpiceMouseResult, spiceHelperConfigured, spiceHelperStatus } from "./spice.js";
+@@ -73,7 +73,9 @@ function buttonEvent(button: QmpButton, down: boolean): QmpInputEvent {
+ 
+-function eventsForRequest(request: MouseRequest): QmpInputEvent[] {
++function batchesForRequest(request: MouseRequest): QmpInputEvent[][] {
+   const events = coordinateEvents(request);
+-  if (request.action === "move") return events;
++  if (request.action === "move") return [events];
+   if (request.action === "click") {
+-    return [...events, buttonEvent(request.button as MouseButton, true), buttonEvent(request.button as MouseButton, false)];
++    // QEMU synchronizes the USB tablet only once per input-send-event.
++    const button = request.button as MouseButton;
++    return [[...events, buttonEvent(button, true)], [buttonEvent(button, false)]];
+   }
+@@ -89,3 +91,3 @@ function eventsForRequest(request: MouseRequest): QmpInputEvent[] {
+   }
+-  return events;
++  return [events];
+ }
+@@ -96,7 +98,9 @@ export async function sendMouse(value: unknown): Promise<Record<string, unknown>
+ 
+-  let endpoint;
+-  try {
+-    endpoint = await displayEndpoint(request.nameOrUuid);
+-  } catch (error) {
+-    if (request.backend === "spice" || !(error instanceof BoxesError) || error.code !== "UNSUPPORTED_DISPLAY") throw error;
++  let endpoint: DisplayEndpoint | undefined;
++  if (request.backend === "spice" || (request.backend === "auto" && spiceHelperConfigured())) {
++    try {
++      endpoint = await displayEndpoint(request.nameOrUuid);
++    } catch (error) {
++      if (request.backend === "spice" || !(error instanceof BoxesError) || error.code !== "UNSUPPORTED_DISPLAY") throw error;
++    }
+   }
+@@ -161,3 +165,11 @@ export async function sendMouse(value: unknown): Promise<Record<string, unknown>
+   const qmpDevice = await probeQmp(request.nameOrUuid);
+-  await sendQmpInput(request.nameOrUuid, eventsForRequest(request));
++  const [input, release] = batchesForRequest(request);
++  try {
++    await sendQmpInput(request.nameOrUuid, input);
++    if (release) await sendQmpInput(request.nameOrUuid, release);
++  } catch (error) {
++    // A lost reply may leave the button held. Never replay the press.
++    if (release) await sendQmpInput(request.nameOrUuid, release).catch(() => {});
++    throw error;
++  }
+   return {
+@@ -179,3 +191,3 @@ export async function sendMouse(value: unknown): Promise<Record<string, unknown>
+ export function qmpEventsForTest(value: unknown): QmpInputEvent[] {
+-  return eventsForRequest(parseMouseRequest(value));
++  return batchesForRequest(parseMouseRequest(value)).flat();
+ }
+diff --git a/src/qmp.test.ts b/src/qmp.test.ts
+index fc6ac41..4c8231e 100644
+--- a/src/qmp.test.ts
++++ b/src/qmp.test.ts
+@@ -2,3 +2,3 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
+ import * as exec from "./exec.js";
+-import { absoluteCoordinate, pixelCoordinate, probeQmp, qmpExecute, sendQmpInput } from "./qmp.js";
++import { absoluteCoordinate, pixelCoordinate, probeQmp, qmpExecute, resetQmpProbeCacheForTest, sendQmpInput } from "./qmp.js";
+ 
+@@ -7,3 +7,6 @@ vi.mock("./exec.js");
+ describe("QMP adapter", () => {
+-  beforeEach(() => vi.resetAllMocks());
++  beforeEach(() => {
++    vi.resetAllMocks();
++    resetQmpProbeCacheForTest();
++  });
+ 
+@@ -15,5 +18,5 @@ describe("QMP adapter", () => {
+     expect(pixelCoordinate(50, 100)).toBe(16384);
+-    await qmpExecute("vm", "query-mice");
++    await qmpExecute("vm-coordinate", "query-mice");
+     const args = vi.mocked(exec.sh).mock.calls[1][1];
+-    expect(args.slice(0, 5)).toEqual(["-c", "qemu:///system", "qemu-monitor-command", "vm", "--pretty"]);
++    expect(args.slice(0, 5)).toEqual(["-c", "qemu:///system", "qemu-monitor-command", "vm-coordinate", "--pretty"]);
+     expect(JSON.parse(args[5])).toEqual({ execute: "query-mice", arguments: {} });
+@@ -23,7 +26,7 @@ describe("QMP adapter", () => {
+     vi.mocked(exec.sh)
++      .mockResolvedValueOnce({ stdout: "", stderr: "" }) // URI resolution probe
+       .mockResolvedValueOnce({ stdout: '{"return":[{"name":"input-send-event"}]}', stderr: "" })
+       .mockResolvedValueOnce({ stdout: '{"return":[{"name":"tablet","absolute":true}]}', stderr: "" });
+-    const { probeQmp } = await import("./qmp.js");
+-    await expect(probeQmp("vm")).resolves.toMatchObject({ absolute: true });
+-    expect(vi.mocked(exec.sh)).toHaveBeenCalledTimes(2);
++    await expect(probeQmp("vm-probe")).resolves.toMatchObject({ absolute: true });
++    expect(vi.mocked(exec.sh)).toHaveBeenCalledTimes(3);
+   });
+@@ -31,3 +34,3 @@ describe("QMP adapter", () => {
+   it("maps QMP command errors to stable codes", async () => {
+-    vi.mocked(exec.sh).mockResolvedValueOnce({
++    vi.mocked(exec.sh).mockResolvedValueOnce({ stdout: "", stderr: "" }).mockResolvedValueOnce({
+       stdout: '{"error":{"class":"CommandNotFound","desc":"unknown command"}}',
+@@ -35,3 +38,3 @@ describe("QMP adapter", () => {
+     });
+-    await expect(qmpExecute("vm", "query-mice")).rejects.toMatchObject({ code: "QMP_COMMAND_UNSUPPORTED" });
++    await expect(qmpExecute("vm-command-error", "query-mice")).rejects.toMatchObject({ code: "QMP_COMMAND_UNSUPPORTED" });
+   });
+@@ -39,4 +42,6 @@ describe("QMP adapter", () => {
+   it("rejects malformed QMP output", async () => {
+-    vi.mocked(exec.sh).mockResolvedValueOnce({ stdout: "not-json", stderr: "" });
+-    await expect(qmpExecute("vm", "query-mice")).rejects.toMatchObject({ code: "QMP_UNAVAILABLE" });
++    vi.mocked(exec.sh)
++      .mockResolvedValueOnce({ stdout: "", stderr: "" })
++      .mockResolvedValueOnce({ stdout: "not-json", stderr: "" });
++    await expect(qmpExecute("vm-malformed", "query-mice")).rejects.toMatchObject({ code: "QMP_UNAVAILABLE" });
+   });
+@@ -50,5 +55,6 @@ describe("QMP adapter", () => {
+     vi.mocked(exec.sh)
++      .mockResolvedValueOnce({ stdout: "", stderr: "" }) // URI resolution probe
+       .mockResolvedValueOnce({ stdout: '{"return":[{"name":"input-send-event"}]}', stderr: "" })
+       .mockResolvedValueOnce({ stdout: '{"return":[{"name":"relative","absolute":false}]}', stderr: "" });
+-    await expect(probeQmp("vm")).rejects.toMatchObject({ code: "QMP_COMMAND_UNSUPPORTED" });
++    await expect(probeQmp("vm-relative")).rejects.toMatchObject({ code: "QMP_COMMAND_UNSUPPORTED" });
+     expect(() => pixelCoordinate(1.5, 2)).toThrow();
+diff --git a/src/qmp.ts b/src/qmp.ts
+index f8e5f7b..1e6254e 100644
+--- a/src/qmp.ts
++++ b/src/qmp.ts
+@@ -70,13 +70,40 @@ export async function qmpExecute(
+ 
++const QMP_PROBE_TTL_MS = 30_000;
++
++interface CachedQmpProbe {
++  device: QmpMouseDevice;
++  expiresAt: number;
++}
++
++const qmpProbeCache = new Map<string, CachedQmpProbe>();
++
++export function invalidateQmpProbe(nameOrUuid: string): void {
++  qmpProbeCache.delete(nameOrUuid);
++}
++
++export function resetQmpProbeCacheForTest(): void {
++  qmpProbeCache.clear();
++}
++
+ export async function probeQmp(nameOrUuid: string): Promise<QmpMouseDevice> {
+-  const commands = await queryQmpCommands(nameOrUuid);
+-  if (!commands.some(command => command.name === "input-send-event")) {
+-    throw new BoxesError("QMP_COMMAND_UNSUPPORTED", "QMP does not support input-send-event");
+-  }
+-  const devices = await queryQmpMice(nameOrUuid);
+-  const device = devices.find(candidate => candidate.absolute === true);
+-  if (!device) {
+-    throw new BoxesError("QMP_COMMAND_UNSUPPORTED", "QMP has no absolute pointer device");
++  const cached = qmpProbeCache.get(nameOrUuid);
++  if (cached && cached.expiresAt > Date.now()) return cached.device;
++  qmpProbeCache.delete(nameOrUuid);
++
++  try {
++    const commands = await queryQmpCommands(nameOrUuid);
++    if (!commands.some(command => command.name === "input-send-event")) {
++      throw new BoxesError("QMP_COMMAND_UNSUPPORTED", "QMP does not support input-send-event");
++    }
++    const devices = await queryQmpMice(nameOrUuid);
++    const device = devices.find(candidate => candidate.absolute === true);
++    if (!device) {
++      throw new BoxesError("QMP_COMMAND_UNSUPPORTED", "QMP has no absolute pointer device");
++    }
++    qmpProbeCache.set(nameOrUuid, { device, expiresAt: Date.now() + QMP_PROBE_TTL_MS });
++    return device;
++  } catch (error) {
++    qmpProbeCache.delete(nameOrUuid);
++    throw error;
+   }
+-  return device;
+ }
+@@ -119,3 +146,8 @@ export async function sendQmpInput(nameOrUuid: string, events: QmpInputEvent[]):
+   }
+-  await qmpExecute(nameOrUuid, "input-send-event", { events });
++  try {
++    await qmpExecute(nameOrUuid, "input-send-event", { events });
++  } catch (error) {
++    invalidateQmpProbe(nameOrUuid);
++    throw error;
++  }
+ }
+diff --git a/src/screenshot.test.ts b/src/screenshot.test.ts
+index 23c128b..f99a510 100644
+--- a/src/screenshot.test.ts
++++ b/src/screenshot.test.ts
+@@ -2,3 +2,6 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+ import { mkdtemp, rm, writeFile } from "node:fs/promises";
++import { createHash } from "node:crypto";
++import { tmpdir } from "node:os";
+ import { join } from "node:path";
++import { PNG } from "pngjs";
+ import * as exec from "./exec.js";
+@@ -85,2 +88,70 @@ describe("screenshot adapter", () => {
+ 
++  describe("P6 screenshots", () => {
++    let base: string;
++    let ppm: Buffer;
++
++    beforeEach(async () => {
++      base = await mkdtemp(join(tmpdir(), "boxes-mcp-ppm-test-"));
++      process.env.BOXES_ARTIFACT_DIR = base;
++      vi.mocked(exec.sh).mockImplementation(async (_cmd, args) => {
++        if (args.includes("screenshot")) await writeFile(args[args.indexOf("--file") + 1], ppm);
++        return { stdout: "", stderr: "" };
++      });
++    });
++
++    afterEach(async () => {
++      try {
++        expect(await listArtifactEntriesForTest(base)).toEqual([]);
++      } finally {
++        await rm(base, { recursive: true, force: true });
++      }
++    });
++
++    it.each([
++      {
++        header: "P6\n# comment\n2 1\n255\n",
++        pixels: [10, 32, 9, 255, 0, 128],
++        rgba: [10, 32, 9, 255, 255, 0, 128, 255]
++      },
++      {
++        header: "P6\r\n2 1\r\n15\r\n",
++        pixels: [0, 7, 15, 15, 8, 1],
++        rgba: [0, 119, 255, 255, 255, 136, 17, 255]
++      },
++      {
++        header: "P6\n2 1\n1023\n",
++        pixels: [0, 0, 2, 0, 3, 255, 3, 255, 1, 0, 0, 4],
++        rgba: [0, 128, 255, 255, 255, 64, 1, 255]
++      }
++    ])("converts P6 pixels to PNG ($header)", async ({ header, pixels, rgba }) => {
++      ppm = Buffer.concat([Buffer.from(header), Buffer.from(pixels)]);
++      const result = await captureScreenshot({ nameOrUuid: "ppm-test-vm" });
++      const data = Buffer.from(result.data, "base64");
++      expect(result).toMatchObject({ mimeType: "image/png", bytes: data.length, width: 2, height: 1, backend: "libvirt" });
++      const image = PNG.sync.read(data);
++      expect([image.width, image.height]).toEqual([2, 1]);
++      expect([...image.data]).toEqual(rgba);
++    });
++
++    it.each([
++      Buffer.concat([Buffer.from("P6\n1 1\n255\n"), Buffer.from([1, 2])]),
++      Buffer.concat([Buffer.from("P6\n1 1\n15\n"), Buffer.from([0, 16, 1])]),
++      Buffer.concat([Buffer.from("P6\n1 1\n256\n"), Buffer.from([0, 0, 1, 1, 0, 0])])
++    ])("rejects truncated or out-of-range samples", async (input) => {
++      ppm = input;
++      await expect(captureScreenshot({ nameOrUuid: "ppm-test-vm" }))
++        .rejects.toMatchObject({ code: "BACKEND_UNAVAILABLE" });
++    });
++
++    it("rejects a converted PNG exceeding the size limit", async () => {
++      process.env.BOXES_MAX_SCREENSHOT_BYTES = "1024";
++      const pixels = Buffer.concat(Array.from({ length: 31 }, (_, i) =>
++        createHash("sha256").update(String(i)).digest())).subarray(0, 18 * 18 * 3);
++      ppm = Buffer.concat([Buffer.from("P6\n18 18\n255\n"), pixels]);
++      expect(ppm.length).toBeLessThanOrEqual(1024);
++      await expect(captureScreenshot({ nameOrUuid: "ppm-test-vm" }))
++        .rejects.toMatchObject({ code: "ARTIFACT_TOO_LARGE" });
++    });
++  });
++
+   it("only parses implemented screenshot backends", () => {
+diff --git a/src/screenshot.ts b/src/screenshot.ts
+index 1ea6faf..a53763a 100644
+--- a/src/screenshot.ts
++++ b/src/screenshot.ts
+@@ -3,2 +3,3 @@ import { tmpdir } from "node:os";
+ import { join } from "node:path";
++import { PNG } from "pngjs";
+ import { BoxesError } from "./errors.js";
+@@ -38,4 +39,4 @@ export function parseScreenshotRequest(value: unknown): ScreenshotRequest {
+ 
+-function ppmTokenize(data: Buffer): string[] {
+-  const header = data.subarray(0, Math.min(data.length, 64 * 1024)).toString("ascii");
++function parsePpmHeader(data: Buffer) {
++  const header = data.subarray(0, 64 * 1024).toString("latin1");
+   const tokens: string[] = [];
+@@ -53,7 +54,2 @@ function ppmTokenize(data: Buffer): string[] {
+   }
+-  return tokens;
+-}
+-
+-function ppmType(data: Buffer): { mimeType: string; width: number; height: number } {
+-  const tokens = ppmTokenize(data);
+   const magic = tokens[0];
+@@ -71,9 +67,32 @@ function ppmType(data: Buffer): { mimeType: string; width: number; height: numbe
+   }
+-  if (magic !== "P1" && magic !== "P4") {
+-    const maxValue = Number(tokens[3]);
+-    if (!Number.isInteger(maxValue) || maxValue < 1 || maxValue > 65535) {
+-      throw new BoxesError("BACKEND_UNAVAILABLE", "The screenshot contains an invalid PPM max value");
++  const maxValue = magic === "P1" || magic === "P4" ? 1 : Number(tokens[3]);
++  if (!Number.isInteger(maxValue) || maxValue < 1 || maxValue > 65535) {
++    throw new BoxesError("BACKEND_UNAVAILABLE", "The screenshot contains an invalid PPM max value");
++  }
++  return { width, height, maxValue, headerEnd: index };
++}
++
++function ppmToPng(data: Buffer): Buffer {
++  const { width, height, maxValue, headerEnd } = parsePpmHeader(data);
++  // Consume only the separator: the first pixel may itself start with whitespace.
++  if (headerEnd >= data.length || !/[ \t\r\n\v\f]/.test(String.fromCharCode(data[headerEnd]))) {
++    throw new BoxesError("BACKEND_UNAVAILABLE", "Missing PPM pixel separator");
++  }
++  const offset = headerEnd + (data[headerEnd] === 13 && data[headerEnd + 1] === 10 ? 2 : 1);
++  const samples = width * height * 3;
++  const stride = maxValue > 255 ? 2 : 1;
++  if (data.length - offset < samples * stride) {
++    throw new BoxesError("BACKEND_UNAVAILABLE", "The screenshot contains truncated PPM pixels");
++  }
++  const rgb = data.subarray(offset, offset + samples);
++  if (maxValue !== 255) {
++    // Scale in place: the 16-bit source is always read ahead of the 8-bit output.
++    for (let i = 0; i < samples; i++) {
++      const sample = data.readUIntBE(offset + i * stride, stride);
++      if (sample > maxValue) throw new BoxesError("BACKEND_UNAVAILABLE", "PPM sample exceeds max value");
++      rgb[i] = Math.round(sample * 255 / maxValue);
+     }
+   }
+-  return { mimeType: "image/x-portable-pixmap", width, height };
++  const png = Object.assign(new PNG(), { width, height, data: rgb });
++  return PNG.sync.write(png, { colorType: 2, inputColorType: 2, inputHasAlpha: false });
+ }
+@@ -98,3 +117,6 @@ function imageType(data: Buffer): { mimeType: string; width?: number; height?: n
+   const header = data.subarray(0, 2).toString("ascii");
+-  if (/^P[123456]$/.test(header)) return ppmType(data);
++  if (/^P[123456]$/.test(header)) {
++    const { width, height } = parsePpmHeader(data);
++    return { mimeType: "image/x-portable-pixmap", width, height };
++  }
+   throw new BoxesError("BACKEND_UNAVAILABLE", "The screenshot format is not supported by MCP");
+@@ -139,3 +161,3 @@ export async function captureScreenshot(value: unknown): Promise<ScreenshotResul
+     }
+-    const data = await readFile(outputPath);
++    let data = await readFile(outputPath);
+     if (data.length > maxBytes) {
+@@ -143,2 +165,8 @@ export async function captureScreenshot(value: unknown): Promise<ScreenshotResul
+     }
++    if (data.toString("latin1", 0, 2) === "P6") {
++      data = ppmToPng(data);
++      if (data.length > maxBytes) {
++        throw new BoxesError("ARTIFACT_TOO_LARGE", `Screenshot exceeds ${maxBytes} bytes`);
++      }
++    }
+     const type = imageType(data);
