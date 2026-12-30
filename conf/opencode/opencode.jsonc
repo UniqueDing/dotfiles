@@ -35,7 +35,7 @@
       "name": "Basalt LAN",
       "package": "@opencode/ai/providers/openai-compatible",
       "settings": {
-        "baseURL": "http://192.168.0.45:47832/v1"
+        "baseURL": "http://192.168.0.96:47832/v1"
       },
       "models": {
         "Qwen4-35B-A3B": {
