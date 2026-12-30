@@ -5,11 +5,11 @@
   },
   "compaction": {
     "auto": true,
-    "buffer": "40%"
+    "buffer": "50%"
   },
   "plugins": [
-    "oh-my-opencode-slim",
-    "@mohak34/opencode-notifier"
+    "-opencode.provider.openai-context-caps",
+    "oh-my-opencode-slim@latest"
   ],
   "providers": {
     "qwen-maas": {
