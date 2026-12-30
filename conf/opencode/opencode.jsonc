@@ -150,6 +150,14 @@
           "{env:HOME}/.config/opencode/scripts/firefox-mcp.sh"
         ],
         "disabled": false
+      },
+      "github": {
+        "type": "local",
+        "command": [
+          "bash",
+          "{env:HOME}/.config/opencode/scripts/github-mcp.sh"
+        ],
+        "disabled": false
       }
     }
   },
