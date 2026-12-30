@@ -35,6 +35,7 @@ HELP
         *) return 2 ;;
     esac
     uv tool install code-review-graph || return $?
+    uv tool install basic-memory || return $?
     install_opencode_skills || return $?
     npx -y @mozilla/firefox-devtools-mcp@0.10.5 --version || return $?
     if [[ $(uname -sm) == 'Linux x86_64' ]]; then

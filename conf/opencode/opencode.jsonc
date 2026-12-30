@@ -158,6 +158,14 @@
           "{env:HOME}/.config/opencode/scripts/github-mcp.sh"
         ],
         "disabled": false
+      },
+      "basic-memory": {
+        "type": "local",
+        "command": [
+          "bash",
+          "{env:HOME}/.config/opencode/scripts/basic-memory.sh"
+        ],
+        "disabled": false
       }
     }
   },
