@@ -139,7 +139,7 @@
         "type": "local",
         "command": [
           "bash",
-          "{env:HOME}/.config/opencode/scripts/computer-use-linux.sh"
+          "{env:HOME}/.config/opencode/scripts/computer-use.sh"
         ],
         "disabled": false
       },
