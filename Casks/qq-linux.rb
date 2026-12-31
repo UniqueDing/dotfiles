@@ -14,13 +14,12 @@ cask "qq-linux" do
   app_image filename, target: "QQ.AppImage"
   binary "#{self.cask.config.appimagedir}/QQ.AppImage", target: "qq"
 
-  stage = staged_path
+  # The Caskroom entry is a symlink. Limit the edit to the real desktop file.
+  desktop = Pathname(ENV.fetch("HOMEBREW_XDG_DATA_HOME", "~/.local/share")).expand_path/"applications/qq.desktop"
   postflight_steps do
-    # Homebrew links the desktop entry generated from Tencent's AppImage here.
-    run ::RbConfig.ruby, args: ["-e", <<~'RUBY', (stage/"qq.desktop").to_s], writable_paths: [stage]
-      require "pathname"
-      desktop = Pathname(ARGV.fetch(0))
-      desktop.write(desktop.read.sub(/^(Exec=.*?) --no-sandbox(?=\s|$)/, '\1'))
+    run ::RbConfig.ruby, args: ["-e", <<~'RUBY', desktop.to_s], writable_paths: [desktop]
+      path = ARGV.fetch(0)
+      File.write(path, File.read(path).gsub(/^(Exec=.*?) --no-sandbox(?=\s|$)/, '\1'))
     RUBY
   end
 end
