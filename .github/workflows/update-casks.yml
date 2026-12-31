@@ -55,6 +55,7 @@ jobs:
           status=0
           python3 scripts/update_casks.py "$tap/Casks" "${args[@]}" || status=1
           python3 scripts/update_mcp.py "${args[@]}" || status=1
+          python3 scripts/update_formulae.py "${args[@]}" || status=1
           exit "$status"
       - name: Validate package syntax
         run: |
@@ -69,8 +70,8 @@ jobs:
           add-paths: |
             Casks/*.rb
             Formula/*.rb
-          commit-message: "chore: update Linux casks and MCP formulae"
-          title: "chore: update Linux casks and MCP formulae"
+          commit-message: "chore: update Linux casks and local formulae"
+          title: "chore: update Linux casks and local formulae"
           body: |
             Review the versions, download URLs and checksums before merging.
             CI checks metadata and Ruby syntax, not installation or desktop startup.
