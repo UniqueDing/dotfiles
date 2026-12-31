@@ -21,31 +21,27 @@ cask "wpsoffice-cn-linux" do
   }
   desktop_dir = Pathname(ENV.fetch("HOMEBREW_XDG_DATA_HOME", "~/.local/share")).expand_path/"applications"
 
-  preflight do
-    apps.each_key do |app|
-      desktop = desktop_dir/"wpsoffice-cn-linux-#{app}.desktop"
-      raise "Desktop entry already exists: #{desktop}" if desktop.exist? || desktop.symlink?
-    end
-
-    system_command "#{HOMEBREW_PREFIX}/opt/binutils/bin/ar", args: ["x", staged_path/filename, "data.tar.xz"], chdir: staged_path
+  stage = staged_path
+  preflight_steps do
+    run "#{HOMEBREW_PREFIX}/opt/binutils/bin/ar", args: ["x", stage/filename, "data.tar.xz"], chdir: stage
     files = ["./opt/kingsoft/wps-office/office6", "./opt/kingsoft/wps-office/templates"]
     apps.each do |app, (_, icon)|
       files << "./usr/bin/#{app}"
       files << "./usr/share/icons/hicolor/128x128/apps/wps-office2023-#{icon}main.png"
     end
-    system_command "/usr/bin/tar", args: ["-xJf", staged_path/"data.tar.xz", "-C", staged_path, *files]
-    FileUtils.rm [staged_path/filename, staged_path/"data.tar.xz"]
+    run "/usr/bin/tar", args: ["-xJf", stage/"data.tar.xz", "-C", stage, *files]
+    remove [stage/filename, stage/"data.tar.xz"]
 
     apps.each do |app, (name, icon)|
-      wrapper = staged_path/"usr/bin/#{app}"
-      script = wrapper.read
-      script = script.sub('gBinPath=$(dirname "$0")',
-                          'gBinPath="$(dirname -- "$(readlink -f -- "$0")")/../../opt/kingsoft/wps-office"')
-      script = script.sub("gInstallPath=/opt/kingsoft/wps-office", 'gInstallPath=${gBinPath}')
-      wrapper.write script
+      wrapper = stage/"usr/bin/#{app}"
+      inreplace wrapper, 'gBinPath=$(dirname "$0")',
+                'gBinPath="$(dirname -- "$(readlink -f -- "$0")")/../../opt/kingsoft/wps-office"',
+                audit_result: false, global: false
+      inreplace wrapper, "gInstallPath=/opt/kingsoft/wps-office", 'gInstallPath=${gBinPath}',
+                audit_result: false, global: false
       exec_path = wrapper.to_s.gsub(/["\\`$]/) { |char| "\\#{char}" }
-      icon_path = staged_path/"usr/share/icons/hicolor/128x128/apps/wps-office2023-#{icon}main.png"
-      (staged_path/"wpsoffice-cn-linux-#{app}.desktop").write <<~EOS
+      icon_path = stage/"usr/share/icons/hicolor/128x128/apps/wps-office2023-#{icon}main.png"
+      write_file stage/"wpsoffice-cn-linux-#{app}.desktop", <<~EOS
         [Desktop Entry]
         Type=Application
         Name=#{name}

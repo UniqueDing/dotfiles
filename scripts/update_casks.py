@@ -131,14 +131,16 @@ def main():
         Path(brew("--repository", TAP).strip()) / "Casks"
     ).resolve():
         parser.error("expected a disposable dotfiles/ci tap")
-    succeeded = 0
+    failed = []
     for cask in sorted(ROOT.glob("*.rb")):
         try:
             update(args.casks / cask.name, args.check)
-            succeeded += 1
         except (OSError, ValueError, KeyError, TypeError, subprocess.SubprocessError) as exc:
-            print(f"::warning::{cask.stem}: update failed ({type(exc).__name__})")
-    return 0 if succeeded else 1
+            failed.append(cask.stem)
+            print(f"::error::{cask.stem}: update failed ({type(exc).__name__})")
+    if failed:
+        print("Incomplete cask check: " + ", ".join(failed))
+    return int(bool(failed))
 
 
 if __name__ == "__main__":

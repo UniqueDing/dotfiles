@@ -18,5 +18,5 @@ cask "open-orpheus-linux" do
   depends_on arch: :intel
 
   app_image filename, target: "OpenOrpheus.AppImage"
-  binary "#{cask.config.appimagedir}/OpenOrpheus.AppImage", target: "open-orpheus"
+  binary "#{self.cask.config.appimagedir}/OpenOrpheus.AppImage", target: "open-orpheus"
 end

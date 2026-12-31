@@ -16,14 +16,11 @@ cask "vscodium-linux" do
   depends_on :linux
   depends_on arch: :intel
 
-  preflight do
-    desktop = Pathname(ENV.fetch("HOMEBREW_XDG_DATA_HOME", "~/.local/share")).expand_path/"applications/vscodium-linux.desktop"
-    raise "Desktop entry already exists: #{desktop}" if desktop.exist? || desktop.symlink?
-
-    executable = staged_path/"codium"
-    exec_path = executable.to_s.gsub("%", "%%").gsub(/["\\`$]/) { |char| "\\#{char}" }
-    icon = staged_path/"resources/app/resources/linux/code.png"
-    (staged_path/"vscodium-linux.desktop").write <<~EOS
+  stage = staged_path
+  exec_path = (stage/"codium").to_s.gsub("%", "%%").gsub(/["\\`$]/) { |char| "\\#{char}" }
+  icon = stage/"resources/app/resources/linux/code.png"
+  preflight_steps do
+    write_file stage/"vscodium-linux.desktop", <<~EOS
       [Desktop Entry]
       Type=Application
       Name=VSCodium

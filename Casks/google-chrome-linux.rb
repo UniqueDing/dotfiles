@@ -14,20 +14,18 @@ cask "google-chrome-linux" do
   container type: :naked
 
   desktop_dir = Pathname(ENV.fetch("HOMEBREW_XDG_DATA_HOME", "~/.local/share")).expand_path/"applications"
-  preflight do
-    desktop = desktop_dir/"google-chrome-linux.desktop"
-    raise "Desktop entry already exists: #{desktop}" if desktop.exist? || desktop.symlink?
-
+  stage = staged_path
+  preflight_steps do
     # Extract only the application; do not run package hooks or install a setuid helper.
-    system_command "#{HOMEBREW_PREFIX}/opt/binutils/bin/ar", args: ["x", staged_path/filename, "data.tar.xz"], chdir: staged_path
-    system_command "/usr/bin/tar", args: [
-      "-xJf", staged_path/"data.tar.xz", "-C", staged_path, "--exclude=chrome-sandbox",
+    run "#{HOMEBREW_PREFIX}/opt/binutils/bin/ar", args: ["x", stage/filename, "data.tar.xz"], chdir: stage
+    run "/usr/bin/tar", args: [
+      "-xJf", stage/"data.tar.xz", "-C", stage, "--exclude=chrome-sandbox",
       "--exclude=cron", "./opt/google/chrome",
     ]
-    FileUtils.rm [staged_path/filename, staged_path/"data.tar.xz"]
-    chrome = staged_path/"opt/google/chrome"
+    remove [stage/filename, stage/"data.tar.xz"]
+    chrome = stage/"opt/google/chrome"
     executable = (chrome/"google-chrome").to_s.gsub("%", "%%").gsub(/["\\`$]/) { |char| "\\#{char}" }
-    (staged_path/desktop.basename).write <<~EOS
+    write_file stage/"google-chrome-linux.desktop", <<~EOS
       [Desktop Entry]
       Type=Application
       Name=Google Chrome

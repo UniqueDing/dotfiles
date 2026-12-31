@@ -27,28 +27,29 @@ cask "jellyfin-desktop-linux" do
   depends_on arch: :intel
 
   desktop_dir = Pathname(ENV.fetch("HOMEBREW_XDG_DATA_HOME", "~/.local/share")).expand_path/"applications"
-  preflight do
-    desktop = desktop_dir/"jellyfin-desktop-linux.desktop"
-    raise "Desktop entry already exists: #{desktop}" if desktop.exist? || desktop.symlink?
+  stage = staged_path
+  image = stage/"JellyfinDesktop-x86_64.AppImage"
+  preflight_steps do
+    set_permissions image, "0755", recursive: false
+    run image, args: ["--appimage-extract"], chdir: stage, writable_paths: [stage]
+    remove image
+    # Upstream AppRun disables QtWebEngine's sandbox; retain the runtime check.
+    run ::RbConfig.ruby, args: ["-e", <<~'RUBY', stage.to_s], writable_paths: [stage]
+      require "pathname"
+      stage = Pathname(ARGV.fetch(0))
+      root = stage/"squashfs-root"
+      launcher = root/"AppRun"
+      script = launcher.read.sub(/^export QTWEBENGINE_DISABLE_SANDBOX=1$/, "unset QTWEBENGINE_DISABLE_SANDBOX")
+      raise "Review Jellyfin sandbox settings" if script.match?(/QTWEBENGINE_DISABLE_SANDBOX=|--no-sandbox/)
+      launcher.write script
 
-    # Upstream AppRun disables QtWebEngine's sandbox. Use the extracted launcher
-    # for both the command and desktop entry, without that override.
-    image = staged_path/"JellyfinDesktop-x86_64.AppImage"
-    image.chmod 0755
-    system_command image.to_s, args: ["--appimage-extract"], chdir: staged_path
-    image.unlink
-    root = staged_path/"squashfs-root"
-    launcher = root/"AppRun"
-    script = launcher.read.sub(/^export QTWEBENGINE_DISABLE_SANDBOX=1$/, "unset QTWEBENGINE_DISABLE_SANDBOX")
-    raise "Review Jellyfin sandbox settings" if script.match?(/QTWEBENGINE_DISABLE_SANDBOX=|--no-sandbox/)
-    launcher.write script
-
-    id = "org.jellyfin.JellyfinDesktop"
-    exec_path = launcher.to_s.gsub("%", "%%").gsub(/["\\`$]/) { |char| "\\#{char}" }
-    entry = (root/"#{id}.desktop").read
-    entry.gsub!(/^Exec=jellyfin-desktop\b/) { "Exec=\"#{exec_path}\"" }
-    entry.sub!(/^Icon=.*$/) { "Icon=#{root}/usr/share/icons/hicolor/scalable/apps/#{id}.svg" }
-    (staged_path/desktop.basename).write entry
+      id = "org.jellyfin.JellyfinDesktop"
+      exec_path = launcher.to_s.gsub("%", "%%").gsub(/["\\`$]/) { |char| "\\#{char}" }
+      entry = (root/"#{id}.desktop").read
+      entry.gsub!(/^Exec=jellyfin-desktop\b/) { "Exec=\"#{exec_path}\"" }
+      entry.sub!(/^Icon=.*$/) { "Icon=#{root}/usr/share/icons/hicolor/scalable/apps/#{id}.svg" }
+      (stage/"jellyfin-desktop-linux.desktop").write entry
+    RUBY
   end
 
   binary "squashfs-root/AppRun", target: "jellyfin-desktop"

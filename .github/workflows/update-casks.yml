@@ -33,7 +33,7 @@ jobs:
         with:
           stable: true
       - name: Check updater
-        run: python3 -m unittest discover -s scripts/tests -p 'test_*.py'
+        run: python3 -m unittest discover -b -s scripts/tests -p 'test_*.py'
       - name: Check upstream releases in a disposable tap
         env:
           HOMEBREW_NO_AUTO_UPDATE: "1"
@@ -52,8 +52,10 @@ jobs:
           brew trust --tap dotfiles/ci
           args=()
           if [[ "$CHECK_ONLY" == true ]]; then args+=(--check); fi
-          python3 scripts/update_casks.py "$tap/Casks" "${args[@]}"
-          python3 scripts/update_mcp.py "${args[@]}"
+          status=0
+          python3 scripts/update_casks.py "$tap/Casks" "${args[@]}" || status=1
+          python3 scripts/update_mcp.py "${args[@]}" || status=1
+          exit "$status"
       - name: Validate package syntax
         run: |
           git diff --check

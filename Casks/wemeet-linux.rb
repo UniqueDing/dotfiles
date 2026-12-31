@@ -13,21 +13,19 @@ cask "wemeet-linux" do
   depends_on formula: "binutils"
   container type: :naked
 
-  preflight do
-    desktop = Pathname(ENV.fetch("HOMEBREW_XDG_DATA_HOME", "~/.local/share")).expand_path/"applications/wemeet-linux.desktop"
-    raise "Desktop entry already exists: #{desktop}" if desktop.exist? || desktop.symlink?
-
-    system_command "#{HOMEBREW_PREFIX}/opt/binutils/bin/ar", args: ["x", staged_path/filename, "data.tar.xz"], chdir: staged_path
-    system_command "/usr/bin/tar", args: [
-      "-xJf", staged_path/"data.tar.xz", "-C", staged_path,
+  stage = staged_path
+  preflight_steps do
+    run "#{HOMEBREW_PREFIX}/opt/binutils/bin/ar", args: ["x", stage/filename, "data.tar.xz"], chdir: stage
+    run "/usr/bin/tar", args: [
+      "-xJf", stage/"data.tar.xz", "-C", stage,
       "./opt/wemeet",
     ]
-    FileUtils.rm [staged_path/filename, staged_path/"data.tar.xz"]
+    remove [stage/filename, stage/"data.tar.xz"]
 
-    executable = staged_path/"opt/wemeet/wemeetapp.sh"
+    executable = stage/"opt/wemeet/wemeetapp.sh"
     exec_path = executable.to_s.gsub(/["\\`$]/) { |char| "\\#{char}" }
-    icon = staged_path/"opt/wemeet/wemeet.svg"
-    (staged_path/"wemeet-linux.desktop").write <<~EOS
+    icon = stage/"opt/wemeet/wemeet.svg"
+    write_file stage/"wemeet-linux.desktop", <<~EOS
       [Desktop Entry]
       Type=Application
       Name=腾讯会议

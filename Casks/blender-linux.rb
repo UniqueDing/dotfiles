@@ -11,16 +11,20 @@ cask "blender-linux" do
   depends_on arch: :intel
 
   desktop_dir = Pathname(ENV.fetch("HOMEBREW_XDG_DATA_HOME", "~/.local/share")).expand_path/"applications"
-  preflight do
-    desktop = desktop_dir/"blender-linux.desktop"
-    raise "Desktop entry already exists: #{desktop}" if desktop.exist? || desktop.symlink?
-
-    root = staged_path/"blender-#{version}-linux-x64"
-    executable = (root/"blender").to_s.gsub("%", "%%").gsub(/["\\`$]/) { |char| "\\#{char}" }
-    entry = (root/"blender.desktop").read
-    entry.sub!(/^Exec=blender\b/) { "Exec=\"#{executable}\"" }
-    entry.sub!(/^Icon=.*$/) { "Icon=#{root}/blender.svg" }
-    (staged_path/desktop.basename).write entry
+  stage = staged_path
+  root = stage/"blender-#{version}-linux-x64"
+  desktop = desktop_dir/"blender-linux.desktop"
+  preflight_steps do
+    run ::RbConfig.ruby, args: ["-e", <<~'RUBY', stage.to_s, root.to_s, desktop.to_s], writable_paths: [stage]
+      require "pathname"
+      stage, root, desktop = ARGV.map { |arg| Pathname(arg) }
+      raise "Desktop entry already exists: #{desktop}" if desktop.exist? || desktop.symlink?
+      executable = (root/"blender").to_s.gsub("%", "%%").gsub(/["\\`$]/) { |char| "\\#{char}" }
+      entry = (root/"blender.desktop").read
+      entry.sub!(/^Exec=blender\b/) { "Exec=\"#{executable}\"" }
+      entry.sub!(/^Icon=.*$/) { "Icon=#{root}/blender.svg" }
+      (stage/desktop.basename).write entry
+    RUBY
   end
 
   binary "blender-#{version}-linux-x64/blender", target: "blender"

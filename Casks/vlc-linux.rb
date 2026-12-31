@@ -12,5 +12,5 @@ cask "vlc-linux" do
   depends_on arch: :intel
 
   app_image File.basename(url.to_s), target: "VLC.AppImage"
-  binary "#{cask.config.appimagedir}/VLC.AppImage", target: "vlc"
+  binary "#{self.cask.config.appimagedir}/VLC.AppImage", target: "vlc"
 end

@@ -13,20 +13,18 @@ cask "xunlei-linux" do
   depends_on formula: "binutils"
   container type: :naked
 
-  preflight do
-    desktop = Pathname(ENV.fetch("HOMEBREW_XDG_DATA_HOME", "~/.local/share")).expand_path/"applications/xunlei-linux.desktop"
-    raise "Desktop entry already exists: #{desktop}" if desktop.exist? || desktop.symlink?
-
-    system_command "#{HOMEBREW_PREFIX}/opt/binutils/bin/ar", args: ["x", staged_path/filename, "data.tar.xz"], chdir: staged_path
-    system_command "/usr/bin/tar", args: [
-      "-xJf", staged_path/"data.tar.xz", "-C", staged_path,
+  stage = staged_path
+  preflight_steps do
+    run "#{HOMEBREW_PREFIX}/opt/binutils/bin/ar", args: ["x", stage/filename, "data.tar.xz"], chdir: stage
+    run "/usr/bin/tar", args: [
+      "-xJf", stage/"data.tar.xz", "-C", stage,
       "./opt/apps/com.xunlei.download/files",
       "./opt/apps/com.xunlei.download/entries/icons/hicolor/256x256/apps/com.xunlei.download.png",
     ]
-    FileUtils.rm [staged_path/filename, staged_path/"data.tar.xz"]
+    remove [stage/filename, stage/"data.tar.xz"]
 
-    wrapper = staged_path/"xunlei"
-    wrapper.write <<~EOS
+    wrapper = stage/"xunlei"
+    write_file wrapper, <<~EOS
       #!/usr/bin/env bash
       set -e
       root="$(dirname -- "$(readlink -f -- "$0")")"
@@ -34,11 +32,11 @@ cask "xunlei-linux" do
       export LD_LIBRARY_PATH="$PWD${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"
       exec ./thunder -start "$@"
     EOS
-    wrapper.chmod 0755
+    set_permissions wrapper, "0755", recursive: false
 
     exec_path = wrapper.to_s.gsub(/["\\`$]/) { |char| "\\#{char}" }
-    icon = staged_path/"opt/apps/com.xunlei.download/entries/icons/hicolor/256x256/apps/com.xunlei.download.png"
-    (staged_path/"xunlei-linux.desktop").write <<~EOS
+    icon = stage/"opt/apps/com.xunlei.download/entries/icons/hicolor/256x256/apps/com.xunlei.download.png"
+    write_file stage/"xunlei-linux.desktop", <<~EOS
       [Desktop Entry]
       Type=Application
       Name=迅雷

@@ -77,13 +77,14 @@ class McpUpdates(unittest.TestCase):
     def test_failure_count_includes_each_package_once(self):
         with patch.object(sys, "argv", ["update_mcp.py", "--check"]), \
              patch.object(m, "update", side_effect=ValueError) as update, \
-             self.assertRaisesRegex(SystemExit, "All MCP source checks failed"):
+             patch("builtins.print"), self.assertRaisesRegex(SystemExit, "6 of 6 MCP source checks failed"):
             m.main()
         self.assertEqual(update.call_count, len(m.NPM) + 1)
         self.assertEqual(sum(call.args[0].stem == "boxes-mcp" for call in update.call_args_list), 1)
 
         failures = [ValueError()] * len(m.NPM) + [None]
         with patch.object(sys, "argv", ["update_mcp.py", "--check"]), \
-             patch.object(m, "update", side_effect=failures) as update:
+             patch.object(m, "update", side_effect=failures) as update, \
+             patch("builtins.print"), self.assertRaisesRegex(SystemExit, "5 of 6 MCP source checks failed"):
             m.main()
         self.assertEqual(update.call_count, len(m.NPM) + 1)

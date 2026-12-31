@@ -83,9 +83,9 @@ def main():
             update(ROOT / f"{name}.rb", args.check)
         except (OSError, ValueError, KeyError, TypeError, subprocess.SubprocessError) as exc:
             failed += 1
-            print(f"::warning::{name}: MCP update failed ({type(exc).__name__})")
-    if failed == len(names):
-        raise SystemExit("All MCP source checks failed")
+            print(f"::error::{name}: MCP update failed ({type(exc).__name__})")
+    if failed:
+        raise SystemExit(f"{failed} of {len(names)} MCP source checks failed")
 
 
 if __name__ == "__main__":

@@ -19,11 +19,12 @@ cask "sunshine-linux" do
   depends_on :linux
   depends_on arch: :intel
 
-  preflight do
-    image = staged_path/filename
-    image.chmod 0755
-    system_command image.to_s, args: ["--appimage-extract"], chdir: staged_path
-    image.unlink
+  stage = staged_path
+  image = stage/filename
+  preflight_steps do
+    set_permissions image, "0755", recursive: false
+    run image, args: ["--appimage-extract"], chdir: stage, writable_paths: [stage]
+    remove image
   end
 
   binary "squashfs-root/AppRun", target: "sunshine"

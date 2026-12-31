@@ -12,11 +12,15 @@ cask "qq-linux" do
   depends_on arch: :intel
 
   app_image filename, target: "QQ.AppImage"
-  binary "#{cask.config.appimagedir}/QQ.AppImage", target: "qq"
+  binary "#{self.cask.config.appimagedir}/QQ.AppImage", target: "qq"
 
-  postflight do
+  stage = staged_path
+  postflight_steps do
     # Homebrew links the desktop entry generated from Tencent's AppImage here.
-    desktop = staged_path/"qq.desktop"
-    desktop.write(desktop.read.sub(/^(Exec=.*?) --no-sandbox(?=\s|$)/, '\1'))
+    run ::RbConfig.ruby, args: ["-e", <<~'RUBY', (stage/"qq.desktop").to_s], writable_paths: [stage]
+      require "pathname"
+      desktop = Pathname(ARGV.fetch(0))
+      desktop.write(desktop.read.sub(/^(Exec=.*?) --no-sandbox(?=\s|$)/, '\1'))
+    RUBY
   end
 end

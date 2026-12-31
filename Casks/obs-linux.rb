@@ -32,5 +32,5 @@ cask "obs-linux" do
   depends_on arch: :intel
 
   app_image File.basename(url.to_s), target: "OBS-Studio.AppImage"
-  binary "#{cask.config.appimagedir}/OBS-Studio.AppImage", target: "obs"
+  binary "#{self.cask.config.appimagedir}/OBS-Studio.AppImage", target: "obs"
 end

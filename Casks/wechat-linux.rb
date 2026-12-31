@@ -15,21 +15,19 @@ cask "wechat-linux" do
   depends_on formula: "binutils"
   container type: :naked
 
-  preflight do
-    desktop = Pathname(ENV.fetch("HOMEBREW_XDG_DATA_HOME", "~/.local/share")).expand_path/"applications/wechat-linux.desktop"
-    raise "Desktop entry already exists: #{desktop}" if desktop.exist? || desktop.symlink?
-
-    system_command "#{HOMEBREW_PREFIX}/opt/binutils/bin/ar", args: ["x", staged_path/filename, "data.tar.xz"], chdir: staged_path
-    system_command "/usr/bin/tar", args: [
-      "-xJf", staged_path/"data.tar.xz", "-C", staged_path,
+  stage = staged_path
+  preflight_steps do
+    run "#{HOMEBREW_PREFIX}/opt/binutils/bin/ar", args: ["x", filename, "data.tar.xz"], chdir: ".", writable_paths: ["."]
+    run "/usr/bin/tar", args: [
+      "-xJf", "data.tar.xz", "-C", ".",
       "./opt/wechat", "./usr/share/icons/hicolor/512x512/apps/wechat.png",
-    ]
-    FileUtils.rm [staged_path/filename, staged_path/"data.tar.xz"]
+    ], chdir: ".", writable_paths: ["."]
+    remove [filename, "data.tar.xz"]
 
-    executable = staged_path/"opt/wechat/wechat"
+    executable = stage/"opt/wechat/wechat"
     exec_path = executable.to_s.gsub(/["\\`$]/) { |char| "\\#{char}" }
-    icon = staged_path/"usr/share/icons/hicolor/512x512/apps/wechat.png"
-    (staged_path/"wechat-linux.desktop").write <<~EOS
+    icon = stage/"usr/share/icons/hicolor/512x512/apps/wechat.png"
+    write_file "wechat-linux.desktop", <<~EOS
       [Desktop Entry]
       Type=Application
       Name=WeChat

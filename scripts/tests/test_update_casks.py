@@ -37,6 +37,17 @@ class UpdateTests(unittest.TestCase):
             with self.assertRaises(ValueError):
                 u.version_key(value)
 
+    def test_partial_failure_checks_every_package_and_fails_run(self):
+        casks = self.tap.parent / "Casks"
+        casks.mkdir()
+        self.real.with_name("another.rb").write_text(self.text)
+        with patch.object(sys, "argv", ["update_casks.py", str(casks)]), \
+             patch.object(u, "brew", return_value=str(casks.parent)), \
+             patch.object(u, "update", side_effect=[ValueError(), None]) as update, \
+             patch("builtins.print"):
+            self.assertEqual(u.main(), 1)
+            self.assertEqual(update.call_count, 2)
+
     def test_only_jellyfin_tracks_previews(self):
         versions = ["2.0.0", "2.1.0-pre2", "2.1.0-pre10", "2.1.0"]
         keys = [u.version_key(v, "jellyfin-desktop-linux") for v in versions]

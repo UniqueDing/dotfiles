@@ -12,23 +12,21 @@ cask "epic-games-linux" do
   depends_on formula: "binutils"
   container type: :naked
 
-  preflight do
-    desktop = Pathname(ENV.fetch("HOMEBREW_XDG_DATA_HOME", "~/.local/share")).expand_path/"applications/epic-games-linux.desktop"
-    raise "Desktop entry already exists: #{desktop}" if desktop.exist? || desktop.symlink?
-
-    system_command "#{HOMEBREW_PREFIX}/opt/binutils/bin/ar",
-                   args: ["x", staged_path/"EpicGamesLauncher-x86_64.deb", "data.tar.xz"], chdir: staged_path
-    system_command "/usr/bin/tar", args: [
-      "-xJf", staged_path/"data.tar.xz", "-C", staged_path,
+  stage = staged_path
+  preflight_steps do
+    run "#{HOMEBREW_PREFIX}/opt/binutils/bin/ar",
+        args: ["x", "EpicGamesLauncher-x86_64.deb", "data.tar.xz"], chdir: ".", writable_paths: ["."]
+    run "/usr/bin/tar", args: [
+      "-xJf", "data.tar.xz", "-C", ".",
       "./usr/bin/EpicGamesLauncher", "./usr/lib/epic-games-launcher",
       "./usr/share/icons/hicolor/256x256/apps/EpicGamesLauncher.png",
-    ]
-    FileUtils.rm [staged_path/"EpicGamesLauncher-x86_64.deb", staged_path/"data.tar.xz"]
+    ], chdir: ".", writable_paths: ["."]
+    remove ["EpicGamesLauncher-x86_64.deb", "data.tar.xz"]
 
-    executable = staged_path/"usr/bin/EpicGamesLauncher"
+    executable = stage/"usr/bin/EpicGamesLauncher"
     exec_path = executable.to_s.gsub(/["\\`$]/) { |char| "\\#{char}" }
-    icon = staged_path/"usr/share/icons/hicolor/256x256/apps/EpicGamesLauncher.png"
-    (staged_path/"epic-games-linux.desktop").write <<~EOS
+    icon = stage/"usr/share/icons/hicolor/256x256/apps/EpicGamesLauncher.png"
+    write_file "epic-games-linux.desktop", <<~EOS
       [Desktop Entry]
       Type=Application
       Name=Epic Games Launcher

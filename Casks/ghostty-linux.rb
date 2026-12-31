@@ -18,5 +18,5 @@ cask "ghostty-linux" do
   depends_on arch: :intel
 
   app_image filename, target: "Ghostty.AppImage"
-  binary "#{cask.config.appimagedir}/Ghostty.AppImage", target: "ghostty"
+  binary "#{self.cask.config.appimagedir}/Ghostty.AppImage", target: "ghostty"
 end

@@ -17,5 +17,5 @@ cask "openscad-linux" do
   depends_on arch: :intel
 
   app_image "OpenSCAD-#{version}-x86_64.AppImage", target: "OpenSCAD.AppImage"
-  binary "#{cask.config.appimagedir}/OpenSCAD.AppImage", target: "openscad"
+  binary "#{self.cask.config.appimagedir}/OpenSCAD.AppImage", target: "openscad"
 end

@@ -13,21 +13,19 @@ cask "baidunetdisk-linux" do
   depends_on formula: "binutils"
   container type: :naked
 
-  preflight do
-    desktop = Pathname(ENV.fetch("HOMEBREW_XDG_DATA_HOME", "~/.local/share")).expand_path/"applications/baidunetdisk-linux.desktop"
-    raise "Desktop entry already exists: #{desktop}" if desktop.exist? || desktop.symlink?
-
-    system_command "#{HOMEBREW_PREFIX}/opt/binutils/bin/ar", args: ["x", staged_path/filename, "data.tar.bz2"], chdir: staged_path
-    system_command "/usr/bin/tar", args: [
-      "-xjf", staged_path/"data.tar.bz2", "-C", staged_path,
+  stage = staged_path
+  preflight_steps do
+    run "#{HOMEBREW_PREFIX}/opt/binutils/bin/ar", args: ["x", filename, "data.tar.bz2"], chdir: ".", writable_paths: ["."]
+    run "/usr/bin/tar", args: [
+      "-xjf", "data.tar.bz2", "-C", ".",
       "./opt/baidunetdisk",
-    ]
-    FileUtils.rm [staged_path/filename, staged_path/"data.tar.bz2"]
+    ], chdir: ".", writable_paths: ["."]
+    remove [filename, "data.tar.bz2"]
 
-    executable = staged_path/"opt/baidunetdisk/baidunetdisk"
+    executable = stage/"opt/baidunetdisk/baidunetdisk"
     exec_path = executable.to_s.gsub(/["\\`$]/) { |char| "\\#{char}" }
-    icon = staged_path/"opt/baidunetdisk/baidunetdisk.svg"
-    (staged_path/"baidunetdisk-linux.desktop").write <<~EOS
+    icon = stage/"opt/baidunetdisk/baidunetdisk.svg"
+    write_file "baidunetdisk-linux.desktop", <<~EOS
       [Desktop Entry]
       Type=Application
       Name=百度网盘
