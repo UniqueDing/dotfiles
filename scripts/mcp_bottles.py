@@ -10,7 +10,7 @@ FORMULAE = Path(__file__).resolve().parents[1] / "Formula"
 COMMON = ("basic-memory", "codegraph", "firefox-mcp")
 TARGETS = {
     "ubuntu-24.04": ("x86_64_linux", (*COMMON, "boxes-mcp", "computer-use-linux")),
-    "macos-15": ("arm64_sequoia", (*COMMON, "peekaboo")),
+    "macos-26": ("arm64_tahoe", (*COMMON, "peekaboo")),
 }
 BLOCK = re.compile(r"^  bottle do\n.*?^  end\n\n", re.M | re.S)
 

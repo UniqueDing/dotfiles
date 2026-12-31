@@ -51,6 +51,25 @@ def latest(name, old_url):
     raise ValueError(f"unknown MCP package: {name}")
 
 
+def computer_assets(text, version):
+    repo = "agent-sh/computer-use-linux"
+    release = json.loads(download(f"https://api.github.com/repos/{repo}/releases/tags/v{version}"))
+    if release["draft"] or release["prerelease"] or release["tag_name"] != f"v{version}":
+        raise ValueError("unexpected Computer Use release")
+    for arch in ("x86_64", "aarch64"):
+        for suffix in ("", "-cosmic", "-indicator"):
+            name = f"computer-use-linux{suffix}-{arch}-unknown-linux-gnu"
+            item, = [a for a in release["assets"] if a["name"] == name]
+            url = f"https://github.com/{repo}/releases/download/v{version}/{name}"
+            if item["browser_download_url"] != url or not re.fullmatch("sha256:[a-f0-9]{64}", item.get("digest") or ""):
+                raise ValueError(f"unverified asset: {name}")
+            digest = item["digest"].removeprefix("sha256:")
+            text, count = re.subn(rf'"{name}" => "[a-f0-9]{{64}}"', f'"{name}" => "{digest}"', text)
+            if count != 1:
+                raise ValueError(f"unexpected pin count: {name}")
+    return text
+
+
 def update(path, check):
     text = path.read_text()
     current, = re.findall(r'^  version "([^"]+)"$', text, re.M)
@@ -59,6 +78,11 @@ def update(path, check):
     version, url, digest = latest(path.stem, old_url)
     if not re.fullmatch(r"\d+\.\d+\.\d+", version):
         raise ValueError("not a stable release")
+    if path.stem == "computer-use-linux" and version_key(version) >= version_key(current):
+        pinned = computer_assets(text, version)
+        if current == version and pinned != text:
+            raise ValueError("Computer Use asset digest changed without a new version")
+        text = pinned
     if version_key(version) <= version_key(current):
         print(f"{path.stem}: current ({current})")
         return

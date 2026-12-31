@@ -45,7 +45,7 @@ class BottleTests(unittest.TestCase):
         bottles.publish(self.directory, self.root, self.jobs)
         text = self.formula.read_text()
         self.assertIn("sha256 x86_64_linux:", text)
-        self.assertIn("sha256 cellar: :any_skip_relocation, arm64_sequoia:", text)
+        self.assertIn("sha256 cellar: :any_skip_relocation, arm64_tahoe:", text)
         self.assertEqual(bottles.strip_bottle(text), self.source)
         self.assertEqual(bottles.plan(), [])
         self.assertEqual(bottles.plan(True), self.jobs)

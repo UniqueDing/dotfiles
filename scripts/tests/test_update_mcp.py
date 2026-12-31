@@ -55,6 +55,25 @@ class McpUpdates(unittest.TestCase):
             for item in files:
                 self.assertEqual(m.latest("basic-memory", item["url"])[1], item["url"])
 
+    def test_computer_use_updates_every_native_asset_from_the_same_release(self):
+        assets = []
+        text = self.original
+        for arch in ("x86_64", "aarch64"):
+            for suffix in ("", "-cosmic", "-indicator"):
+                name = f"computer-use-linux{suffix}-{arch}-unknown-linux-gnu"
+                text += f'    "{name}" => "' + "a"*64 + '",\n'
+                assets.append({"name": name, "digest": "sha256:" + "b"*64,
+                               "browser_download_url": "https://github.com/agent-sh/computer-use-linux/releases/download/v1.2.3/" + name})
+        release = {"tag_name": "v1.2.3", "draft": False, "prerelease": False, "assets": assets}
+        with patch.object(m, "download", return_value=json.dumps(release)):
+            self.assertEqual(m.computer_assets(text, "1.2.3").count("b"*64), 6)
+        assets[-1]["browser_download_url"] = "https://example.org/other"
+        with patch.object(m, "download", return_value=json.dumps(release)), self.assertRaises(ValueError):
+            m.computer_assets(text, "1.2.3")
+        assets.pop()
+        with patch.object(m, "download", return_value=json.dumps(release)), self.assertRaises(ValueError):
+            m.computer_assets(text, "1.2.3")
+
     def test_unscoped_npm_release_and_failed_checks_leave_pins_intact(self):
         boxes = self.path.with_name("boxes-mcp.rb")
         boxes.write_text(self.original)
