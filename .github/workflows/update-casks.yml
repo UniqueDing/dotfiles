@@ -1,0 +1,75 @@
+name: Update Linux casks and MCP formulae
+
+on:
+  schedule:
+    - cron: "23 2 * * *"
+  workflow_dispatch:
+    inputs:
+      check_only:
+        description: Check versions without downloading installers or creating a PR
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: update-linux-casks
+  cancel-in-progress: false
+
+jobs:
+  update:
+    if: github.ref_name == github.event.repository.default_branch
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    permissions:
+      contents: write
+      pull-requests: write
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - uses: Homebrew/actions/setup-homebrew@7cd5f286fe2cc98357930c0e4d294b1e0239d472
+        with:
+          stable: true
+      - name: Check updater
+        run: python3 -m unittest discover -s scripts/tests -p 'test_*.py'
+      - name: Check upstream releases in a disposable tap
+        env:
+          HOMEBREW_NO_AUTO_UPDATE: "1"
+          HOMEBREW_NO_INSTALL_FROM_API: "1"
+          HOMEBREW_DEVELOPER: "1"
+          CHECK_ONLY: ${{ inputs.check_only }}
+        run: |
+          XDG_CONFIG_HOME="$(mktemp -d)"
+          export XDG_CONFIG_HOME
+          tap="$(brew --repository)/Library/Taps/dotfiles/homebrew-ci"
+          mkdir -p "$(dirname "$tap")"
+          mkdir "$tap"
+          trap 'rm -rf -- "$tap" "$XDG_CONFIG_HOME"' EXIT
+          git init -q "$tap"
+          cp -R Casks "$tap/"
+          brew trust --tap dotfiles/ci
+          args=()
+          if [[ "$CHECK_ONLY" == true ]]; then args+=(--check); fi
+          python3 scripts/update_casks.py "$tap/Casks" "${args[@]}"
+          python3 scripts/update_mcp.py "${args[@]}"
+      - name: Validate package syntax
+        run: |
+          git diff --check
+          for file in Casks/*.rb Formula/*.rb; do ruby -c "$file"; done
+      - name: Open or refresh the update PR
+        if: ${{ !inputs.check_only }}
+        uses: peter-evans/create-pull-request@e5b5aa8e18f676760a46ca8f5678522165749f77 # v8
+        with:
+          branch: automation/linux-casks
+          delete-branch: true
+          add-paths: |
+            Casks/*.rb
+            Formula/*.rb
+          commit-message: "chore: update Linux casks and MCP formulae"
+          title: "chore: update Linux casks and MCP formulae"
+          body: |
+            Review the versions, download URLs and checksums before merging.
+            CI checks metadata and Ruby syntax, not installation or desktop startup.
+            After merging, pull the changes and run `bash build.sh update`.
