@@ -9,6 +9,9 @@ class BasicMemory < Formula
   depends_on "python@3.13"
   depends_on "uv" => :build
 
+  # The py_rust_stemmers wheel has no header space for an absolute Cellar ID.
+  preserve_rpath if OS.mac?
+
   def install
     ENV["UV_NO_MANAGED_PYTHON"] = "1"
     ENV["UV_CACHE_DIR"] = buildpath/".uv-cache"

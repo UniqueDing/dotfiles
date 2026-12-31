@@ -41,7 +41,7 @@ jobs:
         env:
           FORCE: ${{ inputs.force }}
         run: |
-          python3 -m unittest discover -s scripts/tests -p 'test_*mcp*.py'
+          python3 -m unittest discover -b -s scripts/tests -p 'test_*mcp*.py'
           args=()
           if [[ "$FORCE" == true ]]; then args+=(--force); fi
           echo "jobs=$(python3 scripts/mcp_bottles.py plan "${args[@]}")" >> "$GITHUB_OUTPUT"
