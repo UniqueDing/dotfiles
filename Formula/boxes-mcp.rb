@@ -8,8 +8,8 @@ class BoxesMcp < Formula
 
   bottle do
     # MCP source: 1692a921e907857b50aaa5260a402bcc9c8973245f5e915c0eeec5361f65f11a
-    root_url "https://github.com/UniqueDing/dotfiles/releases/download/mcp-bottles-53070616999-1"
-    sha256 cellar: :any_skip_relocation, x86_64_linux: "6cb19a8ef514185903ebde07d004b09ddfec50713e49a15a21c915e50fed0fcc"
+    root_url "https://github.com/UniqueDing/dotfiles/releases/download/mcp-bottles-53077813446-1"
+    sha256 cellar: :any_skip_relocation, x86_64_linux: "aee284d903aa81ef6095c2dc633ac00770ff322cb35e51ba34475526ff43c813"
   end
 
   depends_on :linux

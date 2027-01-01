@@ -8,8 +8,8 @@ class ComputerUseLinux < Formula
 
   bottle do
     # MCP source: fc0bd7fd5f7f355c503e1b48833c054677ea7c475d416a1f213476c748291ce5
-    root_url "https://github.com/UniqueDing/dotfiles/releases/download/mcp-bottles-53070616999-1"
-    sha256 cellar: :any_skip_relocation, x86_64_linux: "eb3281cc2b8a2d5c21c6984e0b4f0329d96c4c6068217eaf40c7fbd62705471d"
+    root_url "https://github.com/UniqueDing/dotfiles/releases/download/mcp-bottles-53077813446-1"
+    sha256 cellar: :any_skip_relocation, x86_64_linux: "fa1b32619a3c8a61bb8566eab4cdcebb64c60c8ef07eb887b8a6e7887878a274"
   end
 
   depends_on :linux

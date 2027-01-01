@@ -8,9 +8,9 @@ class Codegraph < Formula
 
   bottle do
     # MCP source: baee2a59d70df19f6876f2cc8204b84fd9d9b521d674ba1fa29f80b5b5f83588
-    root_url "https://github.com/UniqueDing/dotfiles/releases/download/mcp-bottles-53070616999-1"
-    sha256 cellar: :any, arm64_tahoe: "b44ed5d6ccb6bc660319168be2fe70cd9cb834343bdbb1f2b59960e8b40878e9"
-    sha256 cellar: :any_skip_relocation, x86_64_linux: "ae511ed1f5c2af696dbf37b538f156d4f202a3787e7b80aeb339a5f522525317"
+    root_url "https://github.com/UniqueDing/dotfiles/releases/download/mcp-bottles-53077813446-1"
+    sha256 cellar: :any, arm64_tahoe: "31b80bb1b9c9efba605011281cd898ae5ba8bbd0182786c86e892c1328a8614d"
+    sha256 cellar: :any_skip_relocation, x86_64_linux: "6cb37a67b95d9890613534730ab30aeebcd383a2e72d926aab0a376a8345a040"
   end
 
   depends_on "node@24"

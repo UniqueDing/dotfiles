@@ -8,9 +8,9 @@ class FirefoxMcp < Formula
 
   bottle do
     # MCP source: a9c03d7cf9df9f03fdf32d1dbd11f11d6038cada9e66be9dd4e4a6873be1a708
-    root_url "https://github.com/UniqueDing/dotfiles/releases/download/mcp-bottles-53070616999-1"
-    sha256 cellar: :any_skip_relocation, arm64_tahoe: "64bb76fd50c291881867167c0917dbac7501c632bf6db2a245f4284dfc1d8916"
-    sha256 cellar: :any_skip_relocation, x86_64_linux: "0d61ac6a03e2d8ebbb8e906716f4b3de9c1368a5eba0f1a9b75099ee03ba8712"
+    root_url "https://github.com/UniqueDing/dotfiles/releases/download/mcp-bottles-53077813446-1"
+    sha256 cellar: :any_skip_relocation, arm64_tahoe: "83da338c48c56a254fcc8029bf74c5fd49043e621b4d99ad065ae3b25eec0a13"
+    sha256 cellar: :any_skip_relocation, x86_64_linux: "9b5ec1350805d8b60679107280cda3ff9f6f86e3f2f7f655aa42ebc45ae4595e"
   end
 
   depends_on "node@24"
