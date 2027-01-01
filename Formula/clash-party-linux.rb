@@ -5,15 +5,15 @@ class ClashPartyLinux < Formula
 
   on_linux do
     on_intel do
-      url "https://github.com/mihomo-party-org/clash-party/releases/download/v2.0.4/clash-party-linux-2.0.4-amd64.deb",
+      url "https://github.com/mihomo-party-org/clash-party/releases/download/v2.0.6/clash-party-linux-2.0.6-amd64.deb",
           using: :nounzip
-      sha256 "33f3b75a8c0ed91c09499c0b9f2e0eb755e5ae13f69d6ffabab713fbb9bbf3a4"
+      sha256 "fa193b553f90bc1d547db0c5cd4c8cd44f47f234e63c37b20ad769788b18901d"
     end
 
     on_arm do
-      url "https://github.com/mihomo-party-org/clash-party/releases/download/v2.0.4/clash-party-linux-2.0.4-arm64.deb",
+      url "https://github.com/mihomo-party-org/clash-party/releases/download/v2.0.6/clash-party-linux-2.0.6-arm64.deb",
           using: :nounzip
-      sha256 "cc1f38075a2c4d223d80f679699b7004279e63efa12828e0e18026578731452c"
+      sha256 "6414c3cde0c422ac09be8671eb62b72ff078cd715a54f151b894940cda7cdaff"
     end
   end
 
