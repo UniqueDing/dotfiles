@@ -8,9 +8,9 @@ class BasicMemory < Formula
 
   bottle do
     # MCP source: 6635964e8eb07053d4f5324ebee6b193d8ef45840962f308a9c564fb011038c1
-    root_url "https://github.com/UniqueDing/dotfiles/releases/download/mcp-bottles-53070616999-1"
-    sha256 arm64_tahoe: "bbb26ceefa37fc7db3b6acea7c8151b76466a90421f571545f365cd97df5c39c"
-    sha256 cellar: :any, x86_64_linux: "e04bc5deb3380c16fcded221194f3ae41cb8760f26849e1c5bd26cff745ad407"
+    root_url "https://github.com/UniqueDing/dotfiles/releases/download/mcp-bottles-53077813446-1"
+    sha256 arm64_tahoe: "002d3d82c1ca3c2d2b63a3b9e652aa39daebce697cbb310192cc29f3ed325f16"
+    sha256 cellar: :any, x86_64_linux: "a1be6e3a8f101f5d1d7de32a97e9fdea056a38989a46720a461c6a66f05629e5"
   end
 
   depends_on "python@3.13"
