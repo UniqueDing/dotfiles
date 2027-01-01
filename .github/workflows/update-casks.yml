@@ -19,9 +19,14 @@ concurrency:
 
 jobs:
   update:
-    if: github.ref_name == github.event.repository.default_branch
+    if: github.ref_type == 'branch' && github.ref_name == github.event.repository.default_branch
     runs-on: ubuntu-latest
     timeout-minutes: 45
+    outputs:
+      number: ${{ steps.pr.outputs.pull-request-number }}
+      head: ${{ steps.pr.outputs.pull-request-head-sha }}
+      tree: ${{ steps.validate.outputs.tree }}
+      runners: ${{ steps.validate.outputs.runners }}
     permissions:
       contents: write
       pull-requests: write
@@ -58,10 +63,19 @@ jobs:
           python3 scripts/update_formulae.py "${args[@]}" || status=1
           exit "$status"
       - name: Validate package syntax
+        id: validate
         run: |
           git diff --check
           for file in Casks/*.rb Formula/*.rb; do ruby -c "$file"; done
+          runners='["ubuntu-24.04"]'
+          if ! git diff --quiet HEAD -- Formula/peekaboo.rb; then
+            runners='["ubuntu-24.04","macos-26"]'
+          fi
+          echo "runners=$runners" >> "$GITHUB_OUTPUT"
+          git add -u -- Casks Formula
+          echo "tree=$(git write-tree)" >> "$GITHUB_OUTPUT"
       - name: Open or refresh the update PR
+        id: pr
         if: ${{ !inputs.check_only }}
         uses: peter-evans/create-pull-request@e5b5aa8e18f676760a46ca8f5678522165749f77 # v8
         with:
@@ -73,6 +87,53 @@ jobs:
           commit-message: "chore: update Linux casks and local formulae"
           title: "chore: update Linux casks and local formulae"
           body: |
-            Review the versions, download URLs and checksums before merging.
-            CI checks metadata and Ruby syntax, not installation or desktop startup.
+            CI merges only after installing the changed packages on their target platforms.
+            A failed installation leaves this PR open for review. GUI startup is not tested.
             After merging, pull the changes and run `bash build.sh update`.
+
+  install:
+    needs: update
+    if: needs.update.outputs.number != '' && needs.update.outputs.head != ''
+    strategy:
+      fail-fast: false
+      matrix:
+        runner: ${{ fromJSON(needs.update.outputs.runners) }}
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          ref: ${{ needs.update.outputs.head }}
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Require the exact generated package tree
+        env:
+          EXPECTED_TREE: ${{ needs.update.outputs.tree }}
+        run: test "$(git rev-parse HEAD^{tree})" = "$EXPECTED_TREE"
+      - uses: Homebrew/actions/setup-homebrew@7cd5f286fe2cc98357930c0e4d294b1e0239d472
+        with:
+          stable: true
+      - name: Install changed packages
+        run: bash scripts/test_brew_updates.sh "$GITHUB_SHA"
+
+  merge:
+    needs: [update, install]
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+      pull-requests: write
+      actions: write
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          persist-credentials: false
+      - name: Merge the tested revision and dispatch bottle builds
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR_NUMBER: ${{ needs.update.outputs.number }}
+          PR_HEAD: ${{ needs.update.outputs.head }}
+          EXPECTED_TREE: ${{ needs.update.outputs.tree }}
+        run: |
+          bash scripts/merge_brew_pr.sh automation/linux-casks
+          # GITHUB_TOKEN pushes do not trigger another push workflow.
+          gh workflow run mcp-bottles.yml --ref master

@@ -95,6 +95,7 @@ jobs:
           path: ${{ runner.temp }}/dist
           merge-multiple: true
       - name: Verify platform coverage and checksums
+        id: validate
         env:
           JOBS: ${{ needs.plan.outputs.jobs }}
         run: |
@@ -102,6 +103,8 @@ jobs:
             "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/releases/download/$RELEASE_TAG" "$JOBS"
           git diff --check
           for file in Formula/*.rb; do ruby -c "$file"; done
+          git add -u -- Formula
+          echo "tree=$(git write-tree)" >> "$GITHUB_OUTPUT"
       - name: Publish checked bottles without replacing existing releases
         env:
           GH_TOKEN: ${{ github.token }}
@@ -109,7 +112,8 @@ jobs:
           gh release create "$RELEASE_TAG" "$RUNNER_TEMP"/dist/*.tar.gz \
             --target "$GITHUB_SHA" --latest=false --title "MCP bottles $RELEASE_TAG" \
             --notes "Homebrew bottles built and tested from $GITHUB_SHA."
-      - uses: peter-evans/create-pull-request@e5b5aa8e18f676760a46ca8f5678522165749f77
+      - id: pr
+        uses: peter-evans/create-pull-request@e5b5aa8e18f676760a46ca8f5678522165749f77
         with:
           branch: automation/mcp-bottles
           delete-branch: true
@@ -118,4 +122,13 @@ jobs:
           title: "chore: publish MCP bottle checksums"
           body: |
             [Tested bottles](${{ github.server_url }}/${{ github.repository }}/releases/tag/${{ env.RELEASE_TAG }})
-            Review platform tags and digests. After merging, pull and run `bash build.sh update`.
+            CI merges the verified checksums only if the build base is still current.
+            After merging, pull and run `bash build.sh update`.
+      - name: Merge the tested bottle metadata
+        if: steps.pr.outputs.pull-request-number != '' && steps.pr.outputs.pull-request-head-sha != ''
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR_NUMBER: ${{ steps.pr.outputs.pull-request-number }}
+          PR_HEAD: ${{ steps.pr.outputs.pull-request-head-sha }}
+          EXPECTED_TREE: ${{ steps.validate.outputs.tree }}
+        run: bash scripts/merge_brew_pr.sh automation/mcp-bottles
