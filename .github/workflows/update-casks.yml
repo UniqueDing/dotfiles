@@ -1,4 +1,4 @@
-name: Update Linux casks and MCP formulae
+name: Update Homebrew casks and formulae
 
 on:
   push:
@@ -157,7 +157,7 @@ jobs:
           git diff --check HEAD
           for file in Casks/*.rb Formula/*.rb; do ruby -c "$file"; done
           runners='["ubuntu-24.04"]'
-          if ! git diff --quiet HEAD -- Formula/peekaboo.rb; then
+          if ! git diff --quiet HEAD -- Formula/peekaboo.rb 'Casks/*-macos.rb'; then
             runners='["ubuntu-24.04","macos-26"]'
           fi
           echo "runners=$runners" >> "$GITHUB_OUTPUT"

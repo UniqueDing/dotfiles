@@ -70,6 +70,27 @@ class UpdateTests(unittest.TestCase):
             u.update(self.tap, False)
         self.assertEqual(self.real.read_text(), self.text)
 
+    def test_qq_macos_updates_without_linux_bump(self):
+        real = u.ROOT / "qq-macos.rb"
+        tap = self.tap.parent / real.name
+        old = ('cask "qq-macos" do\n  version "7.0.6.1"\n  sha256 "' + "a"*64 +
+               '"\n  url "https://old/QQ_v#{version}.dmg"\n  app "QQ.app"\nend\n')
+        real.write_text(old)
+        tap.write_text(old)
+        version = "7.0.7.56224"
+        template = "https://qqdl.gtimg.cn/qqfile/QQNT/9.9.39/beta/1b2a616b/QQ_v#{version}.dmg"
+        url = template.replace("#{version}", version)
+        with patch.object(u, "vendor_release", return_value=(version, url, None, template)), \
+             patch.object(u, "brew", side_effect=AssertionError), \
+             patch.object(u, "checksum", return_value="b"*64) as checksum:
+            u.update(tap, True)
+            self.assertEqual(real.read_text(), old)
+            checksum.assert_not_called()
+            u.update(tap, False)
+            checksum.assert_called_once_with(url, None)
+        expected = old.replace("7.0.6.1", version).replace("a"*64, "b"*64)
+        self.assertEqual(real.read_text(), expected.replace("https://old/QQ_v#{version}.dmg", template))
+
     def test_only_scratch_version_is_linux_scoped(self):
         digest = "a" * 64
         old = self.text.split('  sha256 "')[1][:64]
@@ -188,4 +209,5 @@ class UpdateTests(unittest.TestCase):
     def test_all_casks_have_a_source(self):
         for path in Path(__file__).resolve().parents[2].glob("Casks/*.rb"):
             self.assertNotEqual(path.stem in u.VENDORS, "livecheck do" in path.read_text(), path.name)
-            self.assertNotEqual(u.linux_copy(path.read_text()), path.read_text(), path.name)
+            if path.stem.endswith("-linux"):
+                self.assertNotEqual(u.linux_copy(path.read_text()), path.read_text(), path.name)

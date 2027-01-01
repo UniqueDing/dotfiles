@@ -104,6 +104,14 @@ def update(path, check):
     if template:
         base = re.sub(r'^  url ".*"$', f'  url "{template}"', base, count=1, flags=re.M)
     candidate = base.replace(f'  version "{current}"', f'  version "{version}"', 1)
+    if name == "qq-macos":
+        # Discovery runs on Linux. The macOS install job checks the signed app.
+        if template.replace("#{version}", version) != expected_url:
+            raise ValueError("QQ macOS URL mismatch")
+        old_sha, = re.findall(r'^  sha256 "([a-f0-9]{64})"$', original, re.M)
+        sha = checksum(expected_url, digest)
+        (ROOT / path.name).write_text(candidate.replace(old_sha, sha, 1))
+        return
     path.write_text(candidate)
     info, = json.loads(brew("info", "--cask", "--json=v2", token))["casks"]
     url = info["url"]

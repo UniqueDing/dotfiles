@@ -5,10 +5,42 @@ import unittest
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-from vendor_casks import vendor_release
+from vendor_casks import VENDORS, vendor_release
 
 
 class VendorTests(unittest.TestCase):
+    def test_qq_macos_metadata(self):
+        base = "https://qqdl.gtimg.cn/qqfile/QQNT/9.9.39/beta/1b2a616b/"
+        latest = base + "QQ_v7.0.10.56224.dmg"
+        older = base + "QQ_v7.0.9.99999.dmg"
+        calls = []
+
+        def fetch(url):
+            calls.append(url)
+            return (f'<a href="{older}">old</a><a href="{latest}">new</a>'
+                    f'<a href="{latest}">duplicate</a>').encode()
+
+        self.assertIn("qq-macos", VENDORS)
+        self.assertEqual(vendor_release("qq-macos", fetch),
+                         ("7.0.10.56224", latest, None, base + "QQ_v#{version}.dmg"))
+        self.assertEqual(calls, ["https://t.me/s/qq_updatelog"])
+
+        invalid = [
+            latest.replace("qqdl.gtimg.cn", "example.org"),
+            latest.replace("https://", "http://"),
+            latest + "?download=1",
+            latest.replace("/beta/", "/release/"),
+            latest.replace("1b2a616b", "1b2a616"),
+            latest.replace("9.9.39", "9.9"),
+            latest.replace("7.0.10.56224", "7.0.10"),
+        ]
+        for url in invalid:
+            with self.subTest(url=url), self.assertRaises(ValueError):
+                vendor_release("qq-macos", lambda _: f'<a href="{url}">bad</a>'.encode())
+        ambiguous = latest.replace("1b2a616b", "abcdef12")
+        with self.assertRaises(ValueError):
+            vendor_release("qq-macos", lambda _: f'<a href="{latest}"></a><a href="{ambiguous}"></a>'.encode())
+
     def test_blender_linux_stable_archive(self):
         base = "https://download.blender.org/release/"
         archive = "blender-5.10.11-linux-x64.tar.xz"

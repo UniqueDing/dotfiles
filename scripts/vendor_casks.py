@@ -1,7 +1,8 @@
-"""Discover Linux release metadata without executing third-party packaging code."""
+"""Discover cask release metadata without executing third-party packaging code."""
 import gzip
 import json
 import re
+from html.parser import HTMLParser
 
 
 _AUR = {
@@ -13,7 +14,17 @@ _AUR = {
     "wemeet-linux": ("wemeet-bin", None),
     "wechat-linux": ("wechat-universal-bwrap", "https://dldir1v6.qq.com/weixin/Universal/Linux/WeChatLinux_x86_64.deb"),
 }
-VENDORS = frozenset(_AUR) | {"blender-linux", "qq-linux", "google-chrome-linux", "vlc-linux"}
+VENDORS = frozenset(_AUR) | {"blender-linux", "qq-linux", "qq-macos", "google-chrome-linux", "vlc-linux"}
+
+
+class _Links(HTMLParser):
+    def __init__(self):
+        super().__init__()
+        self.urls = []
+
+    def handle_starttag(self, tag, attrs):
+        if tag == "a":
+            self.urls.extend(value for name, value in attrs if name == "href" and value is not None)
 
 
 def _field(text, key, pattern):
@@ -25,6 +36,29 @@ def _field(text, key, pattern):
 
 def vendor_release(stem, fetch):
     """Return version, download URL, published digest and optional Cask URL template."""
+    if stem == "qq-macos":
+        page = fetch("https://t.me/s/qq_updatelog").decode()
+        links = _Links()
+        links.feed(page)
+        pattern = re.compile(
+            r"(https://qqdl\.gtimg\.cn/qqfile/QQNT/[0-9]+\.[0-9]+\.[0-9]+/"
+            r"beta/[a-fA-F0-9]{8}/)QQ_v([0-9]+(?:\.[0-9]+){3})\.dmg"
+        )
+        candidates = []
+        for url in links.urls:
+            match = pattern.fullmatch(url)
+            if match:
+                base, version = match.groups()
+                candidates.append((tuple(map(int, version.split("."))), version, url, base))
+        if not candidates:
+            raise ValueError("no QQ macOS beta release found")
+        newest = max(item[0] for item in candidates)
+        matches = {item[2]: item for item in candidates if item[0] == newest}
+        if len(matches) != 1:
+            raise ValueError("ambiguous newest QQ macOS beta release")
+        _, version, url, base = next(iter(matches.values()))
+        return version, url, None, base + "QQ_v#{version}.dmg"
+
     if stem == "blender-linux":
         base = "https://download.blender.org/release/"
         series = re.findall(r'href="Blender(\d+\.\d+)/"', fetch(base).decode())

@@ -45,7 +45,7 @@ while IFS= read -r -d '' path; do
         printf 'Invalid package path: %q\n' "$path" >&2
         exit 1
     fi
-    if [[ $path == Formula/peekaboo.rb ]]; then
+    if [[ $path == Formula/peekaboo.rb || $path == Casks/*-macos.rb ]]; then
         [[ $os == Darwin ]] || continue
     else
         [[ $os == Linux ]] || continue
