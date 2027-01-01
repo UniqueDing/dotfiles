@@ -6,6 +6,12 @@ class ComputerUseLinux < Formula
   sha256 "b8da9de48dd7317513aabb582779bbe337afbe318b68436d48f7290f98d202a1"
   license "MIT"
 
+  bottle do
+    # MCP source: fc0bd7fd5f7f355c503e1b48833c054677ea7c475d416a1f213476c748291ce5
+    root_url "https://github.com/UniqueDing/dotfiles/releases/download/mcp-bottles-53070616999-1"
+    sha256 cellar: :any_skip_relocation, x86_64_linux: "eb3281cc2b8a2d5c21c6984e0b4f0329d96c4c6068217eaf40c7fbd62705471d"
+  end
+
   depends_on :linux
   depends_on "node@24"
 
