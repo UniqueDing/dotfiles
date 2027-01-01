@@ -45,9 +45,9 @@ esac
     def test_generated_update(self):
         self.check_merge(True)
 
-    def test_generated_bottles(self):
+    def test_rejects_legacy_bottles_branch(self):
         self.pr["head"]["ref"] = "automation/mcp-bottles"
-        self.check_merge(True)
+        self.check_merge(False)
 
     def test_stale_or_unrelated_pr(self):
         self.check_merge(False, MASTER="d"*40)

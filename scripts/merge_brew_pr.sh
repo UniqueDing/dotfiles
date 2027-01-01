@@ -2,7 +2,7 @@
 # Merge only the bot PR produced by this run, never a newer revision of its branch.
 set -euo pipefail
 case "${1:-}" in
-  automation/linux-casks|automation/mcp-bottles) branch=$1 ;;
+  automation/linux-casks) branch=$1 ;;
   *) echo "Unexpected automation branch" >&2; exit 1 ;;
 esac
 [[ $PR_NUMBER =~ ^[1-9][0-9]*$ && $PR_HEAD =~ ^[0-9a-f]{40}$ && $EXPECTED_TREE =~ ^[0-9a-f]{40}$ ]]

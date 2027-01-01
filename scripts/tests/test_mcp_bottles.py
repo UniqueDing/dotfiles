@@ -8,6 +8,7 @@ from unittest.mock import patch
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 import mcp_bottles as bottles
+import update_mcp
 
 
 class BottleTests(unittest.TestCase):
@@ -26,18 +27,42 @@ class BottleTests(unittest.TestCase):
         }))
         self.jobs = bottles.plan()
 
-    def fixture(self, job, cellar="any"):
+    def fixture(self, job, cellar="any", version="1.2.3_2"):
         tag = job["tag"]
-        filename = f"firefox-mcp-1.2.3_2.{tag}.bottle.tar.gz"
+        filename = f"firefox-mcp-{version}.{tag}.bottle.tar.gz"
         file = self.directory / filename
         file.write_bytes(tag.encode())
         item = {"filename": filename, "sha256": hashlib.sha256(file.read_bytes()).hexdigest()}
         data = {"uniqueding/dotfiles/firefox-mcp": {
-            "formula": {"name": "firefox-mcp", "pkg_version": "1.2.3_2"},
+            "formula": {"name": "firefox-mcp", "pkg_version": version},
             "bottle": {"cellar": cellar, "rebuild": 0, "root_url": self.root, "tags": {tag: item}},
         }}
         (self.directory / f"{tag}.bottle.json").write_text(json.dumps(data))
         return file
+
+    def test_version_and_both_bottles_are_ready_in_one_change(self):
+        old = self.source.replace('  version', '  url "old"\n  sha256 "' + '0'*64 + '"\n  version')
+        self.formula.write_text(old)
+        for job in self.jobs:
+            self.fixture(job)
+        bottles.publish(self.directory, self.root, self.jobs)
+        self.assertEqual(bottles.plan(), [])
+        with patch.object(update_mcp, "latest", return_value=("1.2.4", "new", "digest")), \
+             patch.object(update_mcp, "checksum", return_value="1"*64):
+            update_mcp.update(self.formula, False)
+        self.assertEqual(bottles.plan(), self.jobs)
+        for artifact in self.directory.glob("*.tar.gz"):
+            artifact.unlink()
+        self.root = self.root.replace("123-1", "124-1")
+        for job in self.jobs:
+            self.fixture(job, version="1.2.4")
+        bottles.publish(self.directory, self.root, self.jobs)
+        combined = self.formula.read_text()
+        self.assertIn('version "1.2.4"', combined)
+        self.assertIn(self.root, combined)
+        self.assertNotIn("revision 2", combined)
+        self.assertEqual(combined.count("  bottle do"), 1)
+        self.assertEqual(bottles.plan(), [])
 
     def test_source_change_requires_new_bottles_but_metadata_merge_does_not(self):
         self.fixture(self.jobs[0], "/home/linuxbrew/.linuxbrew/Cellar")
