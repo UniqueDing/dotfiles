@@ -1,9 +1,9 @@
 class ComputerUseLinux < Formula
   desc "Linux desktop-control Model Context Protocol server"
   homepage "https://github.com/agent-sh/computer-use-linux"
-  url "https://registry.npmjs.org/@agent-sh/computer-use-linux/-/computer-use-linux-0.7.16.tgz"
-  version "0.7.16"
-  sha256 "71b2d5efb2b3c05783bfd11a3a633eba633c595d1d1d1d68bf67bb8e21c95314"
+  url "https://registry.npmjs.org/@agent-sh/computer-use-linux/-/computer-use-linux-0.7.64.tgz"
+  version "0.7.64"
+  sha256 "b8da9de48dd7317513aabb582779bbe337afbe318b68436d48f7290f98d202a1"
   license "MIT"
 
   depends_on :linux
@@ -14,12 +14,12 @@ class ComputerUseLinux < Formula
   target = Hardware::CPU.arm? ? "aarch64" : "x86_64"
   release = "https://github.com/agent-sh/computer-use-linux/releases/download/v#{version}"
   {
-    "computer-use-linux-x86_64-unknown-linux-gnu" => "56ee62ea1a01be74c555529b66570c71dd1b79907178792f2c525072b9265558",
-    "computer-use-linux-cosmic-x86_64-unknown-linux-gnu" => "a7b3126f0b5851109dcea9de7b1d103234bb8c5fb9c41b256561f76438e0fad5",
-    "computer-use-linux-indicator-x86_64-unknown-linux-gnu" => "3b4734802afd2a89315fd3770dada02183d99e31d4e5bed170fce572afa5f567",
-    "computer-use-linux-aarch64-unknown-linux-gnu" => "fbb67bfb114f68087edb6f5c1aab4a2efa0c74383c89f9ebbdd19aefe50674a1",
-    "computer-use-linux-cosmic-aarch64-unknown-linux-gnu" => "debf4ce94cb9ff8c917116d6b7faa53b59947afc037c79a32c8c9250b40c14cb",
-    "computer-use-linux-indicator-aarch64-unknown-linux-gnu" => "9e2e1a1060d62c99f7e5d009b591f5b75b29978b7a13f48aaf40ee178098dda1",
+    "computer-use-linux-x86_64-unknown-linux-gnu" => "268a90956f8207cfeab17f594b10384c953d4c2f5dc010d07e80d8ee7a1ca8be",
+    "computer-use-linux-cosmic-x86_64-unknown-linux-gnu" => "dd75d17ddc266620414f3bdb435c2c650b39c4c26ba4f006d1eec545998fdd96",
+    "computer-use-linux-indicator-x86_64-unknown-linux-gnu" => "42a9285e304ce9972293886ab6d129a9079cb8fc20e7f7b1bbbb4366d8374407",
+    "computer-use-linux-aarch64-unknown-linux-gnu" => "9d83c0b9270d55d400a7f9f3e8fb26bb2b01fb20d1ccd9ae4b6044bda6a58eec",
+    "computer-use-linux-cosmic-aarch64-unknown-linux-gnu" => "268ac39a462efe68c531e4c0aefa3ed4a5a41b958eda8dc11a2d9493db568895",
+    "computer-use-linux-indicator-aarch64-unknown-linux-gnu" => "b7603d6085f57411a11e0a42f71ed27abccafaa39cebb97d748859bbf1ffc2e2",
   }.each do |filename, digest|
     next unless filename.end_with?("-#{target}-unknown-linux-gnu")
 
