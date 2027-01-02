@@ -10,11 +10,15 @@ class Fcitx5Gtk < Formula
   depends_on "cmake" => :build
   depends_on "extra-cmake-modules" => :build
   depends_on "pkgconf" => :build
+  depends_on "cairo"
+  depends_on "gdk-pixbuf"
   depends_on "glib"
+  depends_on "graphene"
   depends_on "gtk+3"
   depends_on "gtk4"
   depends_on "libx11"
   depends_on "libxkbcommon"
+  depends_on "pango"
 
   def install
     system "cmake", "-S", ".", "-B", "build",
