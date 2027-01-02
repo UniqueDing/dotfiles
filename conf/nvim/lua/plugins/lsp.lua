@@ -35,6 +35,9 @@ return {
     "neovim/nvim-lspconfig",
     opts = {
       servers = {
+        lemminx = {},
+        sqlls = { mason = false },
+        systemd_lsp = { mason = false, enabled = vim.fn.has("linux") == 1 },
         ['*'] = {
           keys = {
             { "K", false},
