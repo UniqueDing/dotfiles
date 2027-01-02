@@ -5,6 +5,12 @@ class Fcitx5 < Formula
   version "5.1.25"
   sha256 "4437c094a193130532771065af86045bd32264070c267f1d62db450a41dbc72f"
 
+  bottle do
+    # MCP source: 63e357ba5be62211abc6af4de0c29000242b9079581f6ea08beaedc66e0b8601
+    root_url "https://github.com/UniqueDing/dotfiles/releases/download/mcp-bottles-53266416206-1"
+    sha256 x86_64_linux: "79c0b27dd869fcbb0286b213cfee4ffc1d6f3996dac1b018d56175fc973a3b76"
+  end
+
   depends_on :linux
   depends_on "cmake" => :build
   depends_on "extra-cmake-modules" => :build

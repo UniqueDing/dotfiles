@@ -1,7 +1,7 @@
 cask "obs-linux" do
   # The release tag includes a build date and timestamp, even for the same OBS version.
-  version "33.0.3.1.20261222.1797964803"
-  sha256 "0862c411ad8af185c7a9a9a94a25f73d8cbf574eb958c2b3f7257f296e3e37bc"
+  version "33.1.0.1.20270101.1798842377"
+  sha256 "aa785440a38d4b009e5b7bd0808e479afbd57049152bb3b73b8c1857a0ead57b"
 
   parts = version.to_s.split(".")
   upstream_version = parts[0, 3].join(".")
