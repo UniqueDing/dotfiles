@@ -75,10 +75,15 @@ DB="$DATA_DIR/opencode-stable.db"
 [[ -r $DB ]] || die "database not readable: $DB"
 command -v sqlite3 >/dev/null || die "sqlite3 is required"
 OPENCODE=$(command -v opencode || true)
-if [[ -z $OPENCODE && -x $HOME/.nix-profile/bin/opencode ]]; then
-  OPENCODE=$HOME/.nix-profile/bin/opencode
+if [[ -z $OPENCODE ]]; then
+  for candidate in "$HOME/.local/bin/opencode" "$HOME/.brew/bin/opencode" /home/linuxbrew/.linuxbrew/bin/opencode /opt/homebrew/bin/opencode /usr/local/bin/opencode; do
+    if [[ -x $candidate ]]; then
+      OPENCODE=$candidate
+      break
+    fi
+  done
 fi
-[[ -n $OPENCODE ]] || die "opencode is required in PATH or ~/.nix-profile/bin"
+[[ -n $OPENCODE ]] || die "opencode is required in PATH or a Homebrew or ~/.local/bin location"
 
 case "$MODE" in
   old-subagents)

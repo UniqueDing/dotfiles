@@ -129,7 +129,8 @@
       "codegraph": {
         "type": "local",
         "command": [
-          "codegraph",
+          "bash",
+          "{env:HOME}/.config/opencode/scripts/codegraph.sh",
           "serve",
           "--mcp"
         ],
@@ -164,6 +165,15 @@
         "command": [
           "bash",
           "{env:HOME}/.config/opencode/scripts/basic-memory.sh"
+        ],
+        "disabled": false
+      },
+      "boxes": {
+        "type": "local",
+        "protocol": "legacy",
+        "command": [
+          "bash",
+          "{env:HOME}/.config/opencode/scripts/boxes-mcp.sh"
         ],
         "disabled": false
       }

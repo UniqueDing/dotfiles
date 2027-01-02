@@ -61,6 +61,7 @@ alias zj='zellij attach --create'
 alias oc='OPENCODE_BIN="${commands[opencode]:A}" opencode --server http://127.0.0.1:4096 "$PWD"'
 # Start a private OpenCode instance with the Gemini preset.
 alias ocg='OH_MY_OPENCODE_SLIM_PRESET=gemini opencode --standalone'
+alias computer-use='bash "$HOME/.config/opencode/scripts/computer-use.sh"'
 # Start the existing Firefox profile with MCP interfaces; quit a normal instance first.
 case "$(uname -s)" in
 	Linux)
