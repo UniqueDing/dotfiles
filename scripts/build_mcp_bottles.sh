@@ -84,7 +84,11 @@ for name in "$@"; do
   cd "$work/bottles/$name"
   # Ubuntu 24.04's GCC 13 crashes lowering Fcitx's C++20 coroutines.
   if [[ $name == fcitx5 ]]; then
-    HOMEBREW_FORCE_COMPILER_FORMULA=1 brew install --build-bottle "$full"
+    brew install gcc
+    compilers=("$(brew --prefix gcc)"/bin/gcc-[0-9]*)
+    [[ ${#compilers[@]} == 1 && -x ${compilers[0]} ]] || exit 1
+    "${compilers[0]}" --version
+    brew install --build-bottle --cc="${compilers[0]##*/}" "$full"
   else
     brew install --build-bottle "$full"
   fi

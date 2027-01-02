@@ -14,6 +14,7 @@ class Fcitx5 < Formula
   depends_on "cairo"
   depends_on "dbus"
   depends_on "expat"
+  depends_on "gcc" # libstdc++ for the C++20 modules, including on bottle installs
   depends_on "gdk-pixbuf"
   depends_on "gettext"
   depends_on "glib"
@@ -33,6 +34,11 @@ class Fcitx5 < Formula
   depends_on "xcb-util-wm"
   depends_on "xkeyboard-config"
   depends_on "zlib-ng-compat"
+
+  fails_with :gcc do
+    version "13"
+    cause "GCC 13 crashes in morph_fn_to_coro when compiling the Fcitx frontends"
+  end
 
   resource "xcb-imdkit" do
     url "https://download.fcitx-im.org/fcitx5/xcb-imdkit/xcb-imdkit-1.0.11.tar.zst"
@@ -83,6 +89,7 @@ class Fcitx5 < Formula
   end
 
   def install
+    system ENV.cxx, "--version"
     notices = share/"licenses/fcitx5"
     notices.install "LICENSES"
     notices.install "third_party/yoga/LICENSE" => "yoga"
