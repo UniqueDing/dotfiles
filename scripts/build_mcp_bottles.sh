@@ -82,7 +82,12 @@ for name in "$@"; do
   full="uniqueding/dotfiles/$name"
   mkdir "$work/bottles/$name"
   cd "$work/bottles/$name"
-  brew install --build-bottle "$full"
+  # Ubuntu 24.04's GCC 13 crashes lowering Fcitx's C++20 coroutines.
+  if [[ $name == fcitx5 ]]; then
+    HOMEBREW_FORCE_COMPILER_FORMULA=1 brew install --build-bottle "$full"
+  else
+    brew install --build-bottle "$full"
+  fi
   smoke "$name"
   brew bottle --no-rebuild --json "--root-url=$root_url" "$full"
 
