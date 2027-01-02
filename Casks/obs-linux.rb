@@ -6,7 +6,8 @@ cask "obs-linux" do
   parts = version.to_s.split(".")
   upstream_version = parts[0, 3].join(".")
   release_version = "#{upstream_version}-#{parts[3]}"
-  date = parts[4].sub(/\A(\d{4})(\d{2})(\d{2})\z/, '\1-\2-\3')
+  # bump-cask-pr also evaluates the Linux-only version on other platforms.
+  date = parts[4].to_s.sub(/\A(\d{4})(\d{2})(\d{2})\z/, '\1-\2-\3')
   url "https://github.com/pkgforge-dev/OBS-Studio-AppImage/releases/download/#{release_version}%40#{date}_#{parts[5]}/OBS_Studio-#{release_version}-anylinux-x86_64.AppImage"
   name "OBS Studio"
   desc "Community AppImage build of OBS Studio"

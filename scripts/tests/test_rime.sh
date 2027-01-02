@@ -14,7 +14,8 @@ dest="$XDG_DATA_HOME/fcitx5/rime"
 
 bash "$script"
 profile="$XDG_CONFIG_HOME/fcitx5/profile"
-[[ ! -L $profile ]] && grep -qx 'DefaultIM=rime' "$profile"
+[[ ! -L $profile ]]
+grep -qx 'DefaultIM=rime' "$profile"
 printf 'my profile\n' > "$profile"
 for schema in pinyin_simp wubi86 japanese hangeul2set russian_test greek_colemak arabic_colemak; do
   [[ -L $dest/$schema.schema.yaml && -L $dest/$schema.dict.yaml ]]
@@ -43,10 +44,14 @@ before=$(sha256sum -- "$repo/conf/rime/default.custom.yaml")
 bash "$script"
 [[ $(sha256sum -- "$repo/conf/rime/default.custom.yaml") == "$before" ]]
 
-# Refuse the whole destination if it redirects into the checkout.
+# Preserve the existing directory-level deployment without touching its data.
 export XDG_DATA_HOME="$test_root/link-data"
 mkdir -p -- "$XDG_DATA_HOME/fcitx5"
 ln -s -- "$repo/conf/rime" "$XDG_DATA_HOME/fcitx5/rime"
+bash "$script"
+[[ -L $XDG_DATA_HOME/fcitx5/rime ]]
+rm "$XDG_DATA_HOME/fcitx5/rime"
+ln -s -- "$repo/conf" "$XDG_DATA_HOME/fcitx5/rime"
 if bash "$script"; then
   echo "Expected repository destination refusal" >&2
   exit 1

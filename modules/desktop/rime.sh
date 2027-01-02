@@ -13,6 +13,13 @@ if [[ $data_home != /* ]]; then
 fi
 dest="$data_home/fcitx5/rime"
 
+# Older installations linked the entire directory, including the active
+# dictionaries. Do not redirect a running input method or write through it.
+if [[ -L $dest && $dest -ef $source_dir ]]; then
+  echo "Keeping existing Rime directory link: $dest" >&2
+  exit 0
+fi
+
 # Never create files through a directory symlink into the checkout.
 resolved_dest=$(realpath -m -- "$dest")
 case "$resolved_dest/" in
@@ -74,7 +81,7 @@ for file in "${files[@]}"; do
   esac
 done
 profile="${XDG_CONFIG_HOME:-$HOME/.config}/fcitx5/profile"
-if [[ ! -e $profile && ! -L $profile && ! -L ${profile%/*} ]]; then
+if [[ ! -e $profile && ! -L $profile && ! -L ${profile%/*} && $(realpath -m -- "$profile") != "$root/"* ]]; then
   mkdir -p -- "${profile%/*}"
   # Fcitx rewrites its profile. Seed a private copy only on first use.
   ( set -o noclobber; cat -- "$root/conf/fcitx5/config/profile" > "$profile" )
