@@ -148,9 +148,10 @@ kanata_find_binary() {
     local platform="$1" candidate root path count=0 found=''
     case "$platform" in
     linux)
-        if kanata_is_arch_linux; then
-            [[ -x /usr/bin/kanata ]] || return 1
-            printf '%s\n' /usr/bin/kanata
+        if kanata_is_arch_linux || homebrew_is_deepin; then
+            candidate="$(homebrew_prefix kanata)/bin/kanata" || return 1
+            [[ -f "$candidate" && -x "$candidate" ]] || { kanata_error 'Homebrew kanata is missing; run bash build.sh brew'; return 1; }
+            printf '%s\n' "$candidate"
             return 0
         fi
         if [[ -x "$KANATA_SYSTEM_BINARY" ]]; then printf '%s\n' "$KANATA_SYSTEM_BINARY"; return 0; fi

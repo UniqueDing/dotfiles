@@ -158,35 +158,6 @@ kanata_root_install_file() {
     fi
 }
 
-kanata_linux_prepare_packages() {
-    local -a packages=(base-devel git curl unzip binutils)
-    if homebrew_is_deepin; then
-        bash "$DOTFILES_DIR/scripts/homebrew.sh" install --no-upgrade >&2 || return 1
-        return
-    fi
-    kanata_is_arch_linux || return 0
-    kanata_require_commands pacman sudo || return 1
-    if ! command -v cargo >/dev/null 2>&1 || ! command -v rustc >/dev/null 2>&1; then
-        packages+=(rust)
-    fi
-    kanata_info 'Checking required Arch build/download dependencies with pacman'
-    sudo pacman -S --needed --noconfirm "${packages[@]}" >&2 || {
-        kanata_error 'pacman could not prepare the required build/download dependencies'
-        return 1
-    }
-}
-
-kanata_install_arch_packages() {
-    if command -v yay >/dev/null 2>&1; then
-        kanata_info 'Preparing repository Kanata with yay'
-        yay -S --needed --noconfirm kanata >&2 || { kanata_error 'yay could not prepare repository Kanata'; return 1; }
-    else
-        kanata_require_commands pacman sudo || return 1
-        kanata_info 'Preparing repository Kanata with pacman'
-        sudo pacman --needed --noconfirm -S kanata >&2 || { kanata_error 'pacman could not prepare repository Kanata'; return 1; }
-    fi
-}
-
 kanata_linux_gnu_target() {
     local arch
     arch="$(uname -m)"
@@ -221,15 +192,7 @@ kanata_linux_cargo_build() {
 }
 
 kanata_linux_preflight_paths() {
-    local arch="$1"
-    if [[ "$arch" == 1 ]]; then
-        sudo /bin/sh -c '
-            for path in / /usr /usr/bin /etc /etc/systemd /etc/systemd/system; do
-                [ -d "$path" ] && [ ! -L "$path" ] || { printf "required directory is unavailable: %s\n" "$path" >&2; exit 1; }
-            done
-        ' || { kanata_error 'Arch fixed target parent preflight failed'; return 1; }
-    else
-        sudo /bin/sh -c '
+    sudo /bin/sh -c '
         for path in / /usr /etc /etc/systemd /etc/systemd/system; do
             [ -d "$path" ] && [ ! -L "$path" ] || { printf "required directory is unavailable: %s\n" "$path" >&2; exit 1; }
         done
@@ -238,20 +201,15 @@ kanata_linux_preflight_paths() {
         else
             [ -d /usr/local ] || { printf "%s\n" "/usr/local is missing" >&2; exit 1; }
         fi
-        ' || { kanata_error 'Linux fixed target parent preflight failed'; return 1; }
-    fi
-    if [[ "$arch" == 1 ]]; then
-        kanata_root_dirs_preflight /etc/kanata /etc/polkit-1 /etc/polkit-1/rules.d || return 1
-    else
-        kanata_root_dirs_preflight /usr/local/bin /etc/kanata /etc/polkit-1 /etc/polkit-1/rules.d || return 1
-    fi
+    ' || { kanata_error 'Linux fixed target parent preflight failed'; return 1; }
+    kanata_root_dirs_preflight /usr/local/bin /etc/kanata /etc/polkit-1 /etc/polkit-1/rules.d || return 1
     local -a target_files=(
         /etc/kanata/kanata.kbd \
         /etc/kanata/kanata-common.kbd \
         /etc/systemd/system/kanata.service \
-        /etc/polkit-1/rules.d/50-kanata-controller.rules
+        /etc/polkit-1/rules.d/50-kanata-controller.rules \
+        "$KANATA_SYSTEM_BINARY"
     )
-    [[ "$arch" == 1 ]] || target_files+=("$KANATA_SYSTEM_BINARY")
     kanata_root_files_preflight "${target_files[@]}"
 }
 
@@ -284,11 +242,12 @@ kanata_linux_build_controller() {
 
 kanata_linux_homebrew_binary() {
     local formula=$1 name=$2 prefix binary metadata
-    prefix=$(homebrew_prefix "$formula") || return 1
+    prefix=$(homebrew_prefix "$formula") || { kanata_error 'Homebrew is required; install Homebrew and run bash build.sh brew, then retry'; return 1; }
     binary="$prefix/bin/$name"
     [[ -f "$binary" && -x "$binary" ]] || { kanata_error "Homebrew $formula is missing; run bash build.sh brew"; return 1; }
     # Homebrew may supply its own glibc/loader, so the host-glibc ceiling used
     # for standalone downloads does not apply. Still reject Nix-linked builds.
+    kanata_require_commands readelf || { kanata_error 'prepare readelf (binutils), then retry'; return 1; }
     metadata=$(readelf -l -d "$binary") || return 1
     [[ "$metadata" != *'/nix/store/'* ]] || { kanata_error "Homebrew $formula embeds Nix runtime dependencies"; return 1; }
     printf '%s\n' "$binary"
@@ -401,7 +360,7 @@ kanata_linux_service_state() {
 }
 
 kanata_linux_preflight() {
-    local arch="$1" load group group_entry group_name
+    local load group group_entry group_name
     kanata_require_commands sudo systemctl install mv cp cmp getent id readlink || return 1
     kanata_require_files \
         "$DOTFILES_DIR/kanata/services/linux/kanata.service" \
@@ -420,15 +379,15 @@ kanata_linux_preflight() {
     [[ "$load" != loaded ]] || { kanata_error 'legacy user kanata.service is loaded; disable/remove it manually before installing the system service'; return 1; }
     KANATA_LINUX_SYSTEM_STATE="$(kanata_linux_service_state system kanata.service)" || return 1
     KANATA_LINUX_CONTROLLER_STATE="$(kanata_linux_service_state user kanata-controller.service)" || return 1
-    kanata_linux_preflight_paths "$arch" || return 1
+    kanata_linux_preflight_paths || return 1
     kanata_user_file_preflight "$HOME/.local/bin/kanata-controller" || return 1
     kanata_user_file_preflight "$HOME/.config/systemd/user/kanata-controller.service"
 }
 
 kanata_linux_install() (
     local work user binary runtime_binary controller system_unit user_unit polkit config root_dir
-    local system_state controller_state arch=0 phase=prepare
-    local -a root_dirs=()
+    local system_state controller_state phase=prepare
+    local -a root_dirs=(/usr/local/bin /etc/kanata /etc/systemd/system /etc/polkit-1/rules.d)
     [[ "$(id -u)" != 0 ]] || { kanata_error 'run as a normal user; systemd runs Kanata as the configured user'; return 1; }
     work="$(kanata_make_tempdir)" || return 1
     trap '
@@ -436,13 +395,7 @@ kanata_linux_install() (
         trap - EXIT
         if (( status != 0 )); then
             case "$phase" in
-            prepare)
-                if [[ -f /etc/arch-release ]]; then
-                    kanata_error "Arch dependency preparation may have changed installed packages; no package rollback was attempted"
-                else
-                    kanata_error "Linux acquisition/build preparation failed; no Kanata target files or services were changed"
-                fi
-                ;;
+            prepare) kanata_error "Linux acquisition/build preparation failed; no Kanata target files or services were changed" ;;
             check) kanata_error "preflight failed before service changes or Kanata target writes" ;;
             stop) kanata_error "a managed systemd service may have stopped; target files are unchanged" ;;
             deploy) kanata_error "Linux target deployment may be partial; no rollback or service restoration was attempted" ;;
@@ -452,30 +405,19 @@ kanata_linux_install() (
         rm -rf -- "$work"
         exit "$status"
     ' EXIT
-    kanata_linux_prepare_packages || return 1
     kanata_stage_config linux "$work/config" || return 1
     config="$work/config/kanata.kbd"
     user="$(id -un)"
-    if kanata_is_arch_linux; then
-        arch=1
-        kanata_install_arch_packages || return 1
-        binary=/usr/bin/kanata
-        runtime_binary=/usr/bin/kanata
-        kanata_check_binary "$binary" "$config" || return 1
-    elif homebrew_is_deepin; then
+    if kanata_is_arch_linux || homebrew_is_deepin; then
         binary="$(kanata_linux_homebrew_binary kanata kanata)" || return 1
-        runtime_binary="$KANATA_SYSTEM_BINARY"
         kanata_check_binary "$binary" "$config" || return 1
-    else
-        binary="$(kanata_linux_select_binary "$work" "$config")" || return 1
-        runtime_binary="$KANATA_SYSTEM_BINARY"
-    fi
-    if homebrew_is_deepin; then
         controller="$(kanata_linux_homebrew_binary kanata-controller kanata-controller)" || return 1
         kanata_linux_native_elf "$controller" || return 1
     else
+        binary="$(kanata_linux_select_binary "$work" "$config")" || return 1
         controller="$(kanata_linux_build_controller "$work")" || return 1
     fi
+    runtime_binary="$KANATA_SYSTEM_BINARY"
     system_unit="$work/kanata.service"
     user_unit="$work/kanata-controller.service"
     polkit="$work/50-kanata-controller.rules"
@@ -483,7 +425,7 @@ kanata_linux_install() (
     kanata_render_template "$DOTFILES_DIR/kanata/services/linux/kanata-controller.service" "$user_unit" '' '' '' "$HOME/.local/bin/kanata-controller" '' || return 1
     kanata_render_template "$DOTFILES_DIR/kanata/services/polkit/50-kanata-controller.rules" "$polkit" "$user" "$runtime_binary" /etc/kanata/kanata.kbd '' '' || return 1
     phase=check
-    kanata_linux_preflight "$arch" || return 1
+    kanata_linux_preflight || return 1
     system_state="$KANATA_LINUX_SYSTEM_STATE"
     controller_state="$KANATA_LINUX_CONTROLLER_STATE"
     sudo -v || { kanata_error 'sudo authorization is required for Linux system files'; return 1; }
@@ -496,17 +438,10 @@ kanata_linux_install() (
         sudo systemctl stop kanata.service || { kanata_error 'Kanata stop command failed; targets were not changed and its state may have changed'; return 1; }
     fi
     phase=deploy
-    if [[ "$arch" == 1 ]]; then
-        root_dirs=(/etc/kanata /etc/systemd/system /etc/polkit-1/rules.d)
-    else
-        root_dirs=(/usr/local/bin /etc/kanata /etc/systemd/system /etc/polkit-1/rules.d)
-    fi
     for root_dir in "${root_dirs[@]}"; do
         kanata_root_ensure_dir "$root_dir" || { kanata_error "deployment failed at directory $root_dir"; return 1; }
     done
-    if [[ "$arch" != 1 ]]; then
-        kanata_root_install_file "$binary" "$KANATA_SYSTEM_BINARY" 0755 || { kanata_error 'binary deployment failed; inspect completed file operations'; return 1; }
-    fi
+    kanata_root_install_file "$binary" "$KANATA_SYSTEM_BINARY" 0755 || { kanata_error 'binary deployment failed; inspect completed file operations'; return 1; }
     kanata_root_install_file "$config" /etc/kanata/kanata.kbd 0644 || { kanata_error 'configuration deployment failed'; return 1; }
     kanata_root_install_file "$work/config/kanata-common.kbd" /etc/kanata/kanata-common.kbd 0644 || { kanata_error 'common configuration deployment failed'; return 1; }
     kanata_root_install_file "$system_unit" /etc/systemd/system/kanata.service 0644 || { kanata_error 'system unit deployment failed'; return 1; }
