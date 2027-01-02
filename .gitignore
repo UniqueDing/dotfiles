@@ -34,6 +34,8 @@ pkg_target
 /.omo/
 /.memory/
 /.slim/deepwork/
+/scripts/**/__pycache__/
+/conf/opencode/opencode-notifier-state.json
 /kanata/controller/target/
 
 # OpenCode local overrides and generated/runtime content.
