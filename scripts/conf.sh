@@ -1,36 +1,52 @@
 CONF_DIR="$DOTFILES_DIR/conf"
 
-init_conf() {
-    mkdir -p "$HOME/.config"
-    printf '%s\n' "$DOTFILES_DIR/conf" > "$HOME/.config/dotfiles"
-    printf '%s\n' "${1:-}" >> "$HOME/.config/dotfiles"
-
-    rustup default stable || true
-
-    pip config set global.index-url https://mirrors.tuna.tsinghua.edu.cn/pypi/web/simple || true
-
-    go env -w GOPROXY=https://goproxy.io,direct || true
-
-    export TMUX_PLUGIN_MANAGER_PATH="$HOME/.local/tmux/plugins/tpm"
-    if [[ ! -d "$TMUX_PLUGIN_MANAGER_PATH/.git" ]]; then
-        git clone https://github.com/tmux-plugins/tpm "$TMUX_PLUGIN_MANAGER_PATH"
+# Replace only the former Home Manager link for this exact destination.
+link_config() {
+    local src="$1" dst="$2" dry="$3" target
+    [[ -e "$src" ]] || { printf 'Missing config: %s\n' "$src" >&2; return 1; }
+    if [[ -L "$dst" ]]; then
+        target="$(readlink "$dst")" || return 1
+        [[ "$target" == "$src" ]] && return 0
+        if [[ "$target" != /nix/store/*-home-manager-files/"${dst#"$HOME"/}" ]]; then
+            printf 'Keeping existing link: %s\n' "$dst" >&2
+            return 0
+        fi
+    elif [[ -e "$dst" ]]; then
+        printf 'Keeping existing file or directory: %s\n' "$dst" >&2
+        return 0
     fi
+    printf 'link %s -> %s\n' "$dst" "$src"
+    if [[ "$dry" == false ]]; then
+        mkdir -p "${dst%/*}" && ln -sfn "$src" "$dst"
+    fi
+}
 
-    "$TMUX_PLUGIN_MANAGER_PATH/bin/install_plugins" || true
+link_dotfiles() {
+    local profile=light dry=false manifest src dst only
+    case "${1:-}" in light|app) profile="$1"; shift ;; esac
+    if [[ "${1:-}" == --dry-run ]]; then dry=true; shift; fi
+    [[ $# -eq 0 ]] || { echo 'Usage: bash build.sh dotfiles [light|app] [--dry-run]' >&2; return 2; }
 
-    ya pkg upgrade || true
+    for manifest in "$DOTFILES_DIR"/modules/*/links; do
+        while read -r src dst only; do
+            [[ -z "$src" || "$src" == \#* ]] && continue
+            [[ -n "$only" && "$only" != "$profile" ]] && continue
+            case "$dst" in
+                .config/*) dst="${XDG_CONFIG_HOME:-$HOME/.config}/${dst#.config/}" ;;
+                *) dst="$HOME/$dst" ;;
+            esac
+            link_config "$DOTFILES_DIR/$src" "$dst" "$dry" || return 1
+        done < "$manifest" || return 1
+    done
+}
 
-    bat cache --build || true
-
-    ZIM_HOME="$HOME/.local/zim"
-    ZIM_CONFIG_FILE="$HOME/.config/zsh/zimrc"
-    curl -fsSL --create-dirs -o "${ZIM_HOME}/zimfw.zsh" \
-        https://github.com/zimfw/zimfw/releases/latest/download/zimfw.zsh
-    zsh -c "ZIM_HOME=${ZIM_HOME} ZIM_CONFIG_FILE=${ZIM_CONFIG_FILE} source ${ZIM_HOME}/zimfw.zsh init -q" || true
-
-    nvim --headless -c 'Lazy! sync' -c 'qa' || true
-
-    uv tool install code-review-graph || true
+init_conf() {
+    local config="${XDG_CONFIG_HOME:-$HOME/.config}" script
+    mkdir -p "$config"
+    printf '%s\n' "$CONF_DIR" "${1:-}" > "$config/dotfiles"
+    for script in "$DOTFILES_DIR"/modules/*/init.sh; do
+        bash "$script" || return 1
+    done
 }
 
 install_theme() {
@@ -59,18 +75,19 @@ link_rime_configs() {
 }
 
 link_linux_configs() {
-    mkdir -p "$HOME/.config" "$HOME/.local/share/fcitx5" "$HOME/.config/environment.d"
+    local data=${XDG_DATA_HOME:-"$HOME/.local/share"}
+    mkdir -p "${XDG_CONFIG_HOME:-$HOME/.config}"
 
     ln -sfn "$CONF_DIR/vimrc"                   "$HOME/.vimrc"
-    ln -sfn "$CONF_DIR/alacritty"               "$HOME/.config/alacritty"
     link_ghostty_configs linux || return 1
-    ln -sfn "$CONF_DIR/wezterm"                 "$HOME/.config/wezterm"
-    ln -sfn "$CONF_DIR/fcitx5/config"           "$HOME/.config/fcitx5"
-    ln -sfn "$CONF_DIR/environment.d/fcitx.env" "$HOME/.config/environment.d/fcitx.env"
-    ln -sfn "$CONF_DIR/fcitx5/themes"           "$HOME/.local/share/fcitx5/themes"
-    link_rime_configs "$HOME/.local/share/fcitx5/rime"
+    # Keep the existing desktop's input-method selection and editable profile.
+    if [[ ${1:-} == termux ]]; then
+        link_rime_configs "$HOME/.local/share/fcitx5/rime"
+    else
+        bash "$DOTFILES_DIR/modules/desktop/rime.sh" || return 1
+        link_config "$CONF_DIR/fcitx5/themes" "$data/fcitx5/themes" false || return 1
+    fi
     configure_sharex linux || return 1
-    #ln -sfn $HOME/dotfiles/conf/rime $HOME/.config/ibus/rime
 }
 
 configure_sharex() {
@@ -202,57 +219,4 @@ link_macos_configs() {
 
     ln -sfn "$CONF_DIR/macos/linearmouse/linearmouse.json" \
         "$HOME/.config/linearmouse/linearmouse.json"
-    ln -sfn "$CONF_DIR/wezterm/wezterm.lua" "$HOME/.wezterm.lua"
-}
-
-link_windows_configs() {
-    mkdir -p "$APPDATA" "$LOCALAPPDATA" "$USERPROFILE/.config"
-
-    link_rime_configs "$APPDATA/Rime"
-    ln -sfn "$CONF_DIR/nvim"      "$LOCALAPPDATA/nvim"
-    ln -sfn "$CONF_DIR/lazygit"   "$APPDATA/lazygit"
-    ln -sfn "$CONF_DIR/yazi"      "$APPDATA/yazi"
-    ln -sfn "$CONF_DIR/starship"  "$USERPROFILE/.config/starship"
-    ln -sfn "$CONF_DIR/gitconfig" "$USERPROFILE/.gitconfig"
-    # If Git Bash symlinks fail on Windows, use junctions for directories instead.
-    # cmd //c mklink /J "target" "source"
-}
-
-add_windows_terminal_git_bash() {
-    powershell.exe -NoProfile -ExecutionPolicy Bypass -Command '
-$ErrorActionPreference = "Stop"
-
-$settingsPath = Join-Path $env:LOCALAPPDATA "Packages\Microsoft.WindowsTerminal_8wekyb3d8bbwe\LocalState\settings.json"
-if (-not (Test-Path $settingsPath)) {
-    $settingsPath = Join-Path $env:LOCALAPPDATA "Microsoft\Windows Terminal\settings.json"
-}
-
-if (-not (Test-Path $settingsPath)) {
-    throw "Windows Terminal settings.json not found"
-}
-
-$settings = Get-Content $settingsPath -Raw | ConvertFrom-Json
-if (-not $settings.profiles) {
-    $settings | Add-Member -MemberType NoteProperty -Name profiles -Value ([pscustomobject]@{ list = @() })
-}
-if (-not $settings.profiles.list) {
-    $settings.profiles | Add-Member -MemberType NoteProperty -Name list -Value @()
-}
-
-$commandline = "`"C:\Program Files\Git\bin\bash.exe`" --login -i"
-$icon = "C:\Program Files\Git\mingw64\share\git\git-for-windows.ico"
-$exists = $settings.profiles.list | Where-Object { $_.name -eq "Git Bash" }
-
-if (-not $exists) {
-    $settings.profiles.list += [pscustomobject]@{
-        guid = "{00000000-0000-0000-0000-000000000001}"
-        name = "Git Bash"
-        commandline = $commandline
-        startingDirectory = "%USERPROFILE%"
-        icon = $icon
-    }
-}
-
-$settings | ConvertTo-Json -Depth 100 | Set-Content -Encoding UTF8 $settingsPath
-'
 }

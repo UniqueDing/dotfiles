@@ -1,0 +1,3 @@
+conf/gitconfig                   .gitconfig
+conf/lazygit                     .config/lazygit
+conf/proxychains/proxychains.conf .proxychains/proxychains.conf

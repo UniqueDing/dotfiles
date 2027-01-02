@@ -1,0 +1,6 @@
+conf/zshrc    .zshrc
+conf/zsh      .config/zsh
+conf/starship .config/starship
+conf/tmux     .config/tmux
+conf/zellij   .config/zellij
+conf/tealdeer .config/tealdeer

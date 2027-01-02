@@ -1,0 +1,2 @@
+brew "neovim"
+app "vscodium", only: :linux

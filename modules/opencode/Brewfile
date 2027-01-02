@@ -1,0 +1,7 @@
+brew "opencode"
+app "opencode-desktop", linux: :universal
+brew "skills"
+brew "gh"
+brew "github-mcp-server"
+brew "geckodriver"
+brew "node@24" # CodeGraph

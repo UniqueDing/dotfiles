@@ -1,0 +1,45 @@
+unless local_casks_only?
+  fonts = File.expand_path("fonts.Brewfile", __dir__)
+  instance_eval(File.read(fonts), fonts)
+end
+
+app "godot", linux: :brew
+%w[gimp krita kdenlive].each do |name|
+  app name, linux: :brew, only: %i[macos arch]
+end
+
+# Browsers and mail
+app "firefox"
+app "google-chrome", only: %i[macos deepin]
+app "thunderbird", only: %i[macos arch]
+
+# Communication
+app "telegram"
+app "qq", macos: :local
+app "wechat"
+app "wemeet", only: :deepin
+
+# Media and notes
+app "vlc"
+app "bilibili"
+app "neteasemusic", linux: "open-orpheus"
+app "douyin"
+app "jellyfin-media-player", linux: "jellyfin-desktop"
+app "trilium-notes", only: %i[macos arch]
+app "xunlei", only: :linux
+app "wpsoffice-cn"
+
+# Creative tools and games
+app "blender"
+app "insta360-studio", only: :macos
+app "moonlight", linux: :brew
+app "obs"
+app "steam", only: :macos
+app "epic-games"
+app "openscad", only: :arch
+app "sunshine", only: :arch
+
+# Desktop utilities and input devices
+app "vorssaint", only: :macos
+app "linearmouse", only: :macos
+app "squirrel-app", only: :macos

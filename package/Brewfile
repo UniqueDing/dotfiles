@@ -1,3 +1,26 @@
-brew "xray"
-brew "frpc"
-brew "kanata"
+# The normal bundle uses upstream casks. The installer asks this same
+# Brewfile for local tokens separately so it can install reviewed .rb files.
+def local_casks_only?
+  ENV["HOMEBREW_DOTFILES_LOCAL_ONLY"] == "1"
+end
+
+def app(name, only: nil, linux: name, macos: :brew)
+  platform = OS.mac? ? :macos : ENV.fetch("HOMEBREW_DOTFILES_TARGET", "linux").to_sym
+  return if only && !Array(only).include?(platform) && !(only == :linux && OS.linux?)
+
+  if OS.mac? && macos == :local
+    cask "#{name}-macos" if local_casks_only?
+  elsif OS.mac? || linux == :universal || linux == :brew
+    return if local_casks_only?
+    return if OS.linux? && linux == :brew && !Hardware::CPU.intel?
+
+    cask name
+  elsif local_casks_only? && Hardware::CPU.intel? && %i[arch deepin].include?(platform)
+    cask "#{linux}-linux"
+  end
+end
+
+%w[shell tools files dev editor opencode desktop].each do |name|
+  file = File.expand_path("../modules/#{name}/Brewfile", __dir__)
+  instance_eval(File.read(file), file)
+end

@@ -1,0 +1,39 @@
+brew "xray"
+brew "frpc"
+brew "kanata"
+brew "bc"
+brew "bitwarden-cli"
+brew "dos2unix"
+brew "diff-so-fancy"
+brew "git-delta"
+brew "httpie"
+brew "syncthing"
+brew "git"
+brew "lazygit"
+brew "lazydocker"
+brew "lazysql"
+brew "jq"
+brew "less"
+brew "gping"
+brew "gitui"
+brew "todo-txt"
+brew "proxychains-ng"
+brew "curl"
+brew "caddy"
+brew "wget"
+brew "netcat"
+brew "translate-shell"
+brew "ffmpeg"
+brew "tailscale"
+
+if OS.linux?
+  brew "binutils"
+  brew "pciutils"
+  brew "net-tools"
+  brew "wl-clipboard" if ENV["HOMEBREW_DOTFILES_TARGET"] == "arch"
+end
+
+app "bitwarden", linux: :brew
+app "awesun", only: %i[macos deepin]
+app "clash-party", only: :macos
+app "parallels", only: :macos

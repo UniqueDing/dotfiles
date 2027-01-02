@@ -3,35 +3,36 @@ set -euo pipefail
 
 DOTFILES_DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd -P)"
 
-# Package management must not initialize Nix or start/replace running services.
+# Keep package and service management explicit and independent.
 if [[ "${1:-}" == brew ]]; then
     shift
     exec bash "$DOTFILES_DIR/scripts/homebrew.sh" "$@"
 fi
 
-# Remote access must not load Nix helpers or write local.nix, even for dry runs.
+if [[ "${1:-}" == services ]]; then
+    shift
+    exec bash "$DOTFILES_DIR/scripts/services.sh" "$@"
+fi
+
 if [[ "${1:-}" == remote || "${1:-}" == remote-access ]]; then
     shift
     exec bash "$DOTFILES_DIR/scripts/remote-access.sh" "$@"
 fi
 
-# shellcheck source=scripts/nix.sh
-source "$DOTFILES_DIR/scripts/nix.sh"
 # shellcheck source=scripts/conf.sh
 source "$DOTFILES_DIR/scripts/conf.sh"
-source "$DOTFILES_DIR/scripts/opencode.sh"
+source "$DOTFILES_DIR/modules/opencode/install.sh"
 # shellcheck source=scripts/pkg.sh
 source "$DOTFILES_DIR/scripts/pkg.sh"
-# shellcheck source=scripts/font.sh
-source "$DOTFILES_DIR/scripts/font.sh"
+source "$DOTFILES_DIR/modules/desktop/fonts.sh"
 # shellcheck source=kanata/kanata.sh
 source "$DOTFILES_DIR/kanata/kanata.sh"
 
 if [[ -f /etc/lsb-release ]]; then
     # shellcheck disable=SC1091
     source /etc/lsb-release
-else
-    DISTRIB_ID="${DISTRIB_ID:-}"
+elif [[ -z ${DISTRIB_ID:-} && -r /etc/os-release ]]; then
+    DISTRIB_ID="$(. /etc/os-release; printf '%s' "$ID")"
 fi
 
 usage() {
@@ -39,41 +40,38 @@ usage() {
 Usage: $0 <command> [args]
 
 Commands:
-  nixpkgs              Install Nix; macOS also bootstraps nix-darwin
-  homemanager          Install Home Manager through nix-channel (Linux only)
-  dotfiles [profile]   Switch Home Manager profile (Linux, defaults to light) or nix-darwin (macOS)
-  conf                 Initialize post-switch user config
-  pkg [target]         Install packages for target, defaults by distro
-                       targets: arch, deepin, termux, windows, macos
+  dotfiles [light|app] [--dry-run]  Link shared configs without installing packages
+  conf                 Initialize plugins and user tools after linking configs
+  pkg [target]         Install via Brew on Arch, Deepin and macOS; link configs
+                       targets: arch, deepin, termux, macos
   fonts [target]       Install fonts for target, defaults by distro
-  sdk                  Run scripts/init_sdk.sh
+  sdk                  Initialize the Android SDK
   bw [args]            Run scripts/bw.sh with forwarded args
-  brew [args]          Manage Brewfile packages and the local tap; defaults to install --no-upgrade
-  remote [args]        Manage native Xray/frpc services without Nix initialization
-  all [profile]        Linux: install Nix/Home Manager and switch profile; macOS: install and switch nix-darwin
-  nixgl                Install nixGL
+  brew [args]          Manage Brewfile and local formulae; defaults to install --no-upgrade
+  services [args]      Manage user services or explicitly enable Docker or Sunlogin
+  remote [args]        Manage native Xray/frpc services
+  all [light|app]      Install Brew packages, link configs, install service files and initialize plugins
   theme                Install Qogir themes
-  windows-terminal     Add Git Bash profile to Windows Terminal
-  update               Update flake inputs and apply dotfiles (also update legacy Linux Nix packages)
+  update               Update managed packages (opted-in Sunlogin may restart)
   kanata [target]      Prepare, install, and start Kanata for the current platform
-                         targets: linux, other, arch, macos, windows
-  opencode [install|help|update] Install tools or update selected Skills and npm MCPs
+                         targets: linux, other, arch, macos
+  opencode [install|help|update] Manage OpenCode skills and Brew MCP tools
 EOF
 }
 
-require_arg() {
-    local value="$1"
-    local name="$2"
-
-    if [[ -z "$value" ]]; then
-        echo "error: missing $name" >&2
-        usage >&2
-        exit 1
-    fi
+use_brew_path() {
+    local brew
+    brew="$(homebrew_bin)" || return 1
+    local prefix
+    prefix="$("$brew" --prefix)" || return 1
+    export PATH="$prefix/bin:$prefix/sbin:$HOME/.local/bin:$PATH"
 }
 
 run_sdk() {
-    "$DOTFILES_DIR/scripts/init_sdk.sh"
+    local brew prefix
+    brew="$(homebrew_bin)" || return 1
+    prefix="$("$brew" --prefix)" || return 1
+    ANDROID_BREW_PREFIX="$prefix" "$DOTFILES_DIR/modules/dev/android-sdk.sh"
 }
 
 run_bw() {
@@ -84,27 +82,12 @@ main() {
     local command="${1:-}"
     shift || true
 
-    if [[ "$command" == opencode ]]; then
-        case "${1:-install}" in
-        help|-h|--help)
-            install_opencode_environment "$@"
-            return $?
-            ;;
-        esac
-    fi
-    write_local_nix
-
     case "$command" in
-    nixpkgs)
-        install_nixpkgs
-        ;;
-    homemanager)
-        install_home_manager
-        ;;
     dotfiles)
-        switch_dotfiles "${1:-}"
+        link_dotfiles "$@"
         ;;
     conf)
+        use_brew_path
         init_conf "${1:-}"
         ;;
     pkg)
@@ -121,42 +104,25 @@ main() {
         ;;
     all)
         local profile="${1:-light}"
-        case "$(uname -s)" in
-        Linux)
-            install_nixpkgs
-            install_home_manager
-            switch_dotfiles "$profile"
-            init_conf "$profile"
-            ;;
-        Darwin)
-            if [[ -n "${1:-}" ]]; then
-                echo "error: macOS does not support Home Manager profiles; omit the profile argument" >&2
-                return 1
-            fi
-            install_nixpkgs
-            ;;
-        *)
-            echo "error: unsupported platform for all: $(uname -s)" >&2
-            return 1
-            ;;
-        esac
-        ;;
-    nixgl)
-        install_nixgl
+        [[ $# -le 1 && ( "$profile" == light || "$profile" == app ) ]] || { usage >&2; return 2; }
+        bash "$DOTFILES_DIR/scripts/homebrew.sh" install --no-upgrade
+        use_brew_path
+        link_dotfiles "$profile"
+        DOTFILES_PROFILE="$profile" bash "$DOTFILES_DIR/scripts/services.sh" install
+        init_conf "$profile"
         ;;
     theme)
         install_theme
         ;;
-    windows-terminal)
-        add_windows_terminal_git_bash
-        ;;
     update)
-        update_all
+        exec bash "$DOTFILES_DIR/scripts/homebrew.sh" update "$@"
         ;;
     kanata)
+        case "$(uname -s)" in Linux|Darwin) ;; *) echo 'Use the standalone Kanata installer on other platforms.' >&2; return 2 ;; esac
         install_kanata install "${1:-}"
         ;;
     opencode)
+        case "${1:-install}" in install|update) use_brew_path ;; esac
         install_opencode_environment "$@"
         ;;
     -h|--help|help|"")

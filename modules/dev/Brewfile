@@ -1,0 +1,56 @@
+# Node includes npm.
+brew "cmake"
+brew "gcc"
+brew "gdb"
+brew "go"
+brew "openjdk"
+brew "ninja"
+brew "node"
+brew "pkgconf"
+brew "rustup"
+brew "uv"
+brew "python@3.13"
+brew "protobuf"
+brew "dotnet"
+brew "aqtinstall"
+brew "tree-sitter"
+brew "lua"
+brew "bun"
+brew "llvm"
+brew "cmake-language-server"
+brew "gopls"
+brew "python-lsp-server"
+brew "vtsls"
+brew "vue-language-server"
+brew "jdtls"
+brew "typescript-language-server"
+brew "yaml-language-server"
+brew "taplo"
+brew "sql-language-server"
+brew "postgres-language-server"
+brew "systemd-lsp" if OS.linux?
+brew "buf"
+brew "bash-language-server"
+brew "docker-language-server"
+brew "marksman"
+brew "lua-language-server"
+
+if OS.mac?
+  brew "libiconv"
+  brew "xcodes"
+end
+
+if OS.linux? && %w[arch deepin].include?(ENV["HOMEBREW_DOTFILES_TARGET"])
+  brew "docker"
+  brew "docker-engine"
+  brew "docker-compose"
+  brew "qemu"
+  brew "libvirt"
+  brew "virt-manager"
+end
+
+app "racket", only: :macos
+app "flutter", linux: :brew
+app "android-commandlinetools", linux: :brew
+app "android-platform-tools", linux: :brew
+app "xquartz", only: :macos

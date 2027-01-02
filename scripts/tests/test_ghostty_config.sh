@@ -125,7 +125,9 @@ exit 1
 STAT
 chmod +x "$fixture/fake-bin/stat"
 PATH="$fixture/fake-bin:$PATH" link_ghostty_configs linux
-[[ "$(/usr/bin/stat -f '%Lp' "$XDG_CONFIG_HOME/ghostty/config")" == 640 ]]
+config="$XDG_CONFIG_HOME/ghostty/config"
+mode=$(/usr/bin/stat -c '%a' "$config" 2>/dev/null || /usr/bin/stat -f '%Lp' "$config")
+[[ "$mode" == 640 ]]
 grep -Fqx 'mode-preserved = true' "$XDG_CONFIG_HOME/ghostty/config"
 
 printf '%s\n' 'Ghostty config deployment tests passed.'

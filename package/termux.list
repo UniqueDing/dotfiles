@@ -1,6 +1,5 @@
 alacritty
 # ghostty
-wezterm
 fastfetch
 firefox
 codelldb
@@ -21,7 +20,6 @@ mesa
 mesa-vulkan-ice-freedreno
 proot
 proot-distro
-openssh
 termux-x11-nightly
 termux-tools
 termux-services
