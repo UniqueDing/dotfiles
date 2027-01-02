@@ -1,25 +1,28 @@
-CONFIG_PATH=~/.config/zsh
+CONFIG_PATH="${XDG_CONFIG_HOME:-$HOME/.config}/zsh"
 
-if [[ "$(uname -s)" == Darwin ]]; then
-  if [[ -r /nix/var/nix/profiles/default/etc/profile.d/nix-daemon.sh ]]; then
-    source /nix/var/nix/profiles/default/etc/profile.d/nix-daemon.sh
+for brew_bin in "$HOME/.brew/bin/brew" /home/linuxbrew/.linuxbrew/bin/brew /opt/homebrew/bin/brew /usr/local/bin/brew; do
+  if [[ -x "$brew_bin" ]]; then
+    eval "$("$brew_bin" shellenv zsh)"
+    break
   fi
+done
+unset brew_bin
 
-  if [[ -x /opt/homebrew/bin/brew ]]; then
-    eval "$(/opt/homebrew/bin/brew shellenv)"
-  fi
-elif [[ -r /home/uniqueding/.nix-profile/etc/profile.d/nix.sh ]]; then
-  source /home/uniqueding/.nix-profile/etc/profile.d/nix.sh
-  if [[ -x "$HOME/.brew/bin/brew" ]]; then
-    eval "$("$HOME/.brew/bin/brew" shellenv)"
-  fi
+# Keep existing tools reachable until the Home Manager link is replaced.
+if [[ -L "$HOME/.zshrc" && "$(readlink "$HOME/.zshrc")" == /nix/store/*-home-manager-files/.zshrc ]]; then
+  path+=("$HOME/.nix-profile/bin")
 fi
 
-source $CONFIG_PATH/init.zsh
+source "$CONFIG_PATH/init.zsh"
 
-# Prefer the Home Manager package rather than the standalone curl installation.
-path=("${(@)path:#$HOME/.opencode/bin}")
-if [[ -x "$HOME/.nix-profile/bin/opencode" ]]; then
-  path=("$HOME/.nix-profile/bin" $path)
+# Allow occasional shell.nix use without adding the Nix profile to PATH.
+if (( ! $+commands[nix-shell] )); then
+  for nix_shell in "$HOME/.nix-profile/bin/nix-shell" /nix/var/nix/profiles/default/bin/nix-shell; do
+    if [[ -x "$nix_shell" ]]; then
+      alias nix-shell="${(q)nix_shell}"
+      break
+    fi
+  done
+  unset nix_shell
 fi
 typeset -U path

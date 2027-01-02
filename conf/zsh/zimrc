@@ -2,9 +2,9 @@ zmodule zsh-users/zsh-syntax-highlighting
 zmodule zsh-users/zsh-autosuggestions
 zmodule completion
 zmodule termtitle
-zmodule Aloxaf/fzf-tab
-zmodule wfxr/forgit
+zmodule Aloxaf/fzf-tab --if-command fzf
+zmodule wfxr/forgit --if-command fzf
 zmodule hlissner/zsh-autopair
 zmodule MichaelAquilina/zsh-auto-notify
 zmodule ohmyzsh/ohmyzsh --root plugins/sudo
-zmodule unixorn/fzf-zsh-plugin
+zmodule unixorn/fzf-zsh-plugin --if-command fzf

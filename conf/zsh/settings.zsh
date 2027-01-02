@@ -14,5 +14,7 @@ eval "$(starship init zsh)"
 eval "$(zoxide init zsh)"
 eval "$(pay-respects zsh --alias)"
 
-zstyle ':fzf-tab:*' fzf-command ftb-tmux-popup
-source <(fzf --zsh)
+if (( $+commands[fzf] )); then
+  zstyle ':fzf-tab:*' fzf-command ftb-tmux-popup
+  source <(fzf --zsh)
+fi
