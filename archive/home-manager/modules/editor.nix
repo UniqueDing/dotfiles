@@ -21,7 +21,7 @@ in {
     neovim
     translate-shell
     opencodeWithClipboard
-    codegraph
+    (codegraph.override { nodejs-slim = pkgs.nodejs-slim_24; })
     skills
   ];
 
