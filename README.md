@@ -83,6 +83,30 @@ The installer does not start another input method or change session variables.
 Choose Fcitx 5 in your desktop settings and add Rime if your existing profile
 lacks it. Keep toolkit-matched GTK and Qt input modules; the optional Qt settings
 GUI, Mozc and Chinese Addons are not part of this formula.
+
+For Linux apps built against Homebrew's toolkits, `Formula/fcitx5-gtk.rb`
+(GTK 3/4) and `Formula/fcitx5-qt.rb` (Qt 5/6) are optional source builds.
+They are not installed by the profiles or updated by the Fcitx CI job.
+Use the following settings **only for the matching application**, not in
+your shell profile. System and bundled toolkits can have incompatible GLib,
+Qt or C++ runtimes.
+
+```sh
+# GTK 3: rebuild this private module list after upgrading the plugin.
+gtk_prefix="$(brew --prefix fcitx5-gtk)"
+cache="${XDG_CACHE_HOME:-$HOME/.cache}/fcitx5-gtk3"
+mkdir -p "$cache"
+"$(brew --prefix gtk+3)/bin/gtk-query-immodules-3.0" \
+  "$gtk_prefix"/lib/gtk-3.0/*/immodules/im-fcitx5.so > "$cache/immodules.cache"
+GTK_IM_MODULE=fcitx5 GTK_IM_MODULE_FILE="$cache/immodules.cache" my-gtk3-app
+
+# GTK 4
+GTK_IM_MODULE=fcitx5 GTK_PATH="$gtk_prefix/lib/gtk-4.0" my-gtk4-app
+
+# Qt 6: replace qt6 with qt5 for a Qt 5 application.
+QT_IM_MODULE=fcitx5 QT_PLUGIN_PATH="$(brew --prefix fcitx5-qt)/lib/qt6/plugins${QT_PLUGIN_PATH:+:$QT_PLUGIN_PATH}" my-qt6-app
+```
+
 On x86_64 Deepin, `awesun-linux` stages Oray's official DEB without starting
 remote access. `bash build.sh services enable sunlogin` verifies the DEB and
 uses APT with sudo to install it. Oray's installer owns `runawesun.service`
