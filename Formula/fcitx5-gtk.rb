@@ -6,6 +6,12 @@ class Fcitx5Gtk < Formula
   sha256 "30624b941effec61e45c6f3e7012ae819c9f8809e34ee8bc39eba9d237bf6b11"
   license "LGPL-2.1-or-later"
 
+  bottle do
+    # MCP source: 860874b755f56c0a6ef0031c1b038032a58d5fbf0ad47b5f5fac744dbf0b3f2c
+    root_url "https://github.com/UniqueDing/dotfiles/releases/download/mcp-bottles-53281555087-1"
+    sha256 cellar: :any, x86_64_linux: "53833b0e5482fff9d6d4655f6b74c05eb7f114ee8a3704a1d008850934190f4c"
+  end
+
   depends_on :linux
   depends_on "cmake" => :build
   depends_on "extra-cmake-modules" => :build
