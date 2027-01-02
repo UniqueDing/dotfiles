@@ -11,6 +11,41 @@ import mcp_bottles as bottles
 import update_mcp
 
 
+class FcitxPluginTests(unittest.TestCase):
+    def test_linux_plugin_bottles_publish_together_and_rebuild_independently(self):
+        root = "https://github.com/UniqueDing/dotfiles/releases/download/mcp-bottles-123-1"
+        plugins = ("fcitx5-gtk", "fcitx5-qt")
+        with tempfile.TemporaryDirectory() as tmp:
+            directory = Path(tmp)
+            for _, names in bottles.TARGETS.values():
+                for name in names:
+                    path = directory / f"{name}.rb"
+                    source = bottles.strip_bottle((bottles.FORMULAE / path.name).read_text())
+                    if name not in plugins:
+                        path.write_text(f"  bottle do\n{bottles.marker(source)}\n  end\n\n" + source)
+                        continue
+                    path.write_text(source)
+                    version = bottles.package_version(source)
+                    filename = f"{name}-{version}.x86_64_linux.bottle.tar.gz"
+                    payload = name.encode()
+                    (directory / filename).write_bytes(payload)
+                    item = {"filename": filename, "sha256": hashlib.sha256(payload).hexdigest()}
+                    record = {"formula": {"name": name, "pkg_version": version},
+                              "bottle": {"cellar": "any", "rebuild": 0, "root_url": root,
+                                         "tags": {"x86_64_linux": item}}}
+                    (directory / f"{name}.bottle.json").write_text(
+                        json.dumps({f"uniqueding/dotfiles/{name}": record}))
+            with patch.object(bottles, "FORMULAE", directory):
+                jobs = bottles.plan()
+                self.assertEqual(jobs, [{"runner": "ubuntu-24.04", "tag": "x86_64_linux",
+                                         "names": " ".join(plugins)}])
+                bottles.publish(directory, root, jobs)
+                self.assertEqual(bottles.plan(), [])
+                path = directory / "fcitx5-qt.rb"
+                path.write_text(path.read_text() + "\n")
+                self.assertEqual(bottles.plan(), [dict(jobs[0], names="fcitx5-qt")])
+
+
 class BottleTests(unittest.TestCase):
     root = "https://github.com/UniqueDing/dotfiles/releases/download/mcp-bottles-123-1"
 

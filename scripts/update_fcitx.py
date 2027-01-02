@@ -17,6 +17,7 @@ FORMULA = ROOT / "Formula/fcitx5.rb"
 KEYRING = ROOT / "scripts/keys/fcitx.gpg"
 SIGNER = "2CC8A0609AD2A479C65B6D5C8E8B898CBF2412F9"
 NAMES = ("fcitx5", "xcb-imdkit", "fcitx5-rime")
+PLUGINS = ("fcitx5-gtk", "fcitx5-qt")
 BASE = "https://download.fcitx-im.org/fcitx5"
 NUMERIC = r"[0-9]+(?:\.[0-9]+)+"
 
@@ -41,11 +42,12 @@ def latest(name):
 
 
 def source_pattern(name):
-    prefix = r"^  " if name == "fcitx5" else rf'^  resource "{re.escape(name)}" do\n    '
-    version = r'\n  version "(?P<version>' + NUMERIC + r')"' if name == "fcitx5" else ""
+    top_level = name == "fcitx5" or name in PLUGINS
+    prefix = r"^  " if top_level else rf'^  resource "{re.escape(name)}" do\n    '
+    version = r'\n  version "(?P<version>' + NUMERIC + r')"' if top_level else ""
     return re.compile(prefix + rf'url "{re.escape(BASE)}/{re.escape(name)}/{re.escape(name)}-'
                       rf'(?P<urlversion>{NUMERIC})\.tar\.zst"' + version +
-                      (r'\n  ' if name == "fcitx5" else r'\n    ') +
+                      (r'\n  ' if top_level else r'\n    ') +
                       r'sha256 "(?P<sha>[a-f0-9]{64})"$', re.M)
 
 
@@ -69,17 +71,19 @@ def verified_checksum(name, version):
             return hashlib.file_digest(stream, "sha256").hexdigest()
 
 
-def update(path=FORMULA, check=False):
-    original = path.read_text()
+def update(path=FORMULA, check=False, plugin_paths=()):
+    sources = [(path, NAMES)] + [(plugin_path, (name,)) for name, plugin_path in plugin_paths]
+    originals = {source_path: source_path.read_text() for source_path, _ in sources}
     matches = {}
-    for name in NAMES:
-        found = list(source_pattern(name).finditer(original))
-        if len(found) != 1:
-            raise ValueError(f"unexpected formula format for {name}")
-        match = found[0]
-        if name == "fcitx5" and match["version"] != match["urlversion"]:
-            raise ValueError("formula URL/version mismatch")
-        matches[name] = match
+    for source_path, names in sources:
+        for name in names:
+            found = list(source_pattern(name).finditer(originals[source_path]))
+            if len(found) != 1:
+                raise ValueError(f"unexpected formula format for {name}")
+            match = found[0]
+            if name in ("fcitx5", *PLUGINS) and match["version"] != match["urlversion"]:
+                raise ValueError(f"formula URL/version mismatch for {name}")
+            matches[name] = match
     changes = {}
     for name, match in matches.items():
         version = latest(name)
@@ -92,24 +96,37 @@ def update(path=FORMULA, check=False):
     if check or not changes:
         return
     hashes = {name: verified_checksum(name, version) for name, version in changes.items()}
-    text = original
-    for name, version in changes.items():
-        match = matches[name]
-        replacement = match.group().replace(match["urlversion"], version).replace(match["sha"], hashes[name])
-        text = text.replace(match.group(), replacement, 1)
-    revision = list(re.finditer(r"^  revision (\d+)\n", text, re.M))
-    if len(revision) > 1:
-        raise ValueError("multiple revisions")
-    if "fcitx5" in changes:
-        if revision:
-            text = text[:revision[0].start()] + text[revision[0].end():]
-    elif revision:
-        m = revision[0]
-        text = text[:m.start()] + f"  revision {int(m[1]) + 1}\n" + text[m.end():]
-    else:
-        m = source_pattern("fcitx5").search(text)
-        text = text[:m.end()] + "\n  revision 1" + text[m.end():]
-    text = strip_bottle(text)
+    updates = {}
+    for source_path, names in sources:
+        changed = [name for name in names if name in changes]
+        if not changed:
+            continue
+        text = originals[source_path]
+        for name in changed:
+            match = matches[name]
+            replacement = match.group().replace(match["urlversion"], changes[name]).replace(match["sha"], hashes[name])
+            text = text.replace(match.group(), replacement, 1)
+        revision = list(re.finditer(r"^  revision (\d+)\n", text, re.M))
+        if len(revision) > 1:
+            raise ValueError("multiple revisions")
+        if names[0] in changes:
+            if revision:
+                text = text[:revision[0].start()] + text[revision[0].end():]
+        elif revision:
+            m = revision[0]
+            text = text[:m.start()] + f"  revision {int(m[1]) + 1}\n" + text[m.end():]
+        else:
+            m = source_pattern("fcitx5").search(text)
+            text = text[:m.end()] + "\n  revision 1" + text[m.end():]
+        updates[source_path] = strip_bottle(text)
+    for source_path in updates:
+        if source_path.read_text() != originals[source_path]:
+            raise ValueError("formula changed during update")
+    for source_path, text in updates.items():
+        write_formula(source_path, originals[source_path], text)
+
+
+def write_formula(path, original, text):
     # Write beside the formula so replacement is atomic on the same filesystem.
     temp = None
     try:
@@ -130,7 +147,7 @@ def main():
     parser.add_argument("--check", action="store_true", help="report updates without downloading or writing")
     args = parser.parse_args()
     try:
-        update(FORMULA, args.check)
+        update(FORMULA, args.check, [(name, ROOT / f"Formula/{name}.rb") for name in PLUGINS])
     except (OSError, ValueError, KeyError, TypeError, subprocess.SubprocessError) as exc:
         print(f"::error::fcitx5 update failed: {exc}")
         return 1

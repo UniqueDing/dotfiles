@@ -29,6 +29,14 @@ def formula(revision=""):
     )
 
 
+def plugin_formula(name, version, revision=""):
+    return (
+        f'class Plugin < Formula\n  url "{u.BASE}/{name}/{name}-{version}.tar.zst"\n'
+        f'  version "{version}"\n  sha256 "{"e" * 64}"\n{revision}'
+        '\n  bottle do\n    sha256 x86_64_linux: "abc"\n  end\n\nend\n'
+    )
+
+
 class UpdateTests(unittest.TestCase):
     def setUp(self):
         temp = tempfile.TemporaryDirectory()
@@ -106,6 +114,60 @@ class UpdateTests(unittest.TestCase):
         with patch.object(u, "download", return_value=json.dumps(tags).encode()) as download:
             self.assertEqual(u.latest("fcitx5"), "5.1.25")
             download.assert_called_once_with("https://api.github.com/repos/fcitx/fcitx5/tags?per_page=100&page=1")
+
+    def test_plugins_update_independently_and_strip_bottles(self):
+        paths = [(name, self.path.parent / f"{name}.rb") for name in u.PLUGINS]
+        originals = {}
+        for name, path in paths:
+            originals[name] = plugin_formula(name, "5.1.0", "  revision 2\n")
+            path.write_text(originals[name])
+        self.versions.update({"fcitx5-gtk": "5.2.0", "fcitx5-qt": "5.1.0"})
+        with patch.object(u, "latest", side_effect=lambda name: self.versions[name]), \
+             patch.object(u, "verified_checksum", return_value="d" * 64) as verify:
+            u.update(self.path, plugin_paths=paths)
+        verify.assert_called_once_with("fcitx5-gtk", "5.2.0")
+        gtk = paths[0][1].read_text()
+        self.assertIn("fcitx5-gtk-5.2.0.tar.zst", gtk)
+        self.assertIn('  version "5.2.0"', gtk)
+        self.assertIn('  sha256 "' + "d" * 64 + '"', gtk)
+        self.assertNotIn("bottle do", gtk)
+        self.assertNotIn("  revision ", gtk)
+        self.assertEqual(paths[1][1].read_text(), originals["fcitx5-qt"])
+        self.assertEqual(self.path.read_text(), self.text)
+
+    def test_plugins_check_and_verification_failure_do_not_write(self):
+        paths = [(name, self.path.parent / f"{name}.rb") for name in u.PLUGINS]
+        for name, path in paths:
+            path.write_text(plugin_formula(name, "5.1.0"))
+        originals = {path: path.read_text() for _, path in paths}
+        originals[self.path] = self.text
+        self.versions.update({"fcitx5": "5.2.0", "fcitx5-gtk": "5.2.0", "fcitx5-qt": "5.2.0"})
+        with patch.object(u, "latest", side_effect=lambda name: self.versions[name]), \
+             patch.object(u, "verified_checksum") as verify:
+            u.update(self.path, check=True, plugin_paths=paths)
+            verify.assert_not_called()
+        with patch.object(u, "latest", side_effect=lambda name: self.versions[name]), \
+             patch.object(u, "verified_checksum", side_effect=["d" * 64, "d" * 64, ValueError("bad signature")]), \
+             self.assertRaises(ValueError):
+            u.update(self.path, plugin_paths=paths)
+        for path, original in originals.items():
+            self.assertEqual(path.read_text(), original)
+
+    def test_plugin_url_version_mismatch_fails(self):
+        path = self.path.parent / "fcitx5-gtk.rb"
+        text = plugin_formula("fcitx5-gtk", "5.1.0").replace('version "5.1.0"', 'version "5.0.0"')
+        path.write_text(text)
+        with self.assertRaisesRegex(ValueError, "URL/version mismatch"):
+            u.update(self.path, check=True, plugin_paths=[("fcitx5-gtk", path)])
+        self.assertEqual(path.read_text(), text)
+
+    def test_main_includes_plugins_in_check_mode(self):
+        with patch.object(sys, "argv", ["update_fcitx.py", "--check"]), \
+             patch.object(u, "update") as update:
+            self.assertEqual(u.main(), 0)
+        update.assert_called_once_with(
+            u.FORMULA, True, [(name, u.ROOT / f"Formula/{name}.rb") for name in u.PLUGINS]
+        )
 
 
 if __name__ == "__main__":

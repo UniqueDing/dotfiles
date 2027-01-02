@@ -7,6 +7,7 @@ on:
       - "Formula/*.rb"
       - "scripts/build_mcp_bottles.sh"
       - "scripts/mcp_bottles.py"
+      - "scripts/update_fcitx.py"
       - ".github/workflows/mcp-bottles.yml"
   schedule:
     - cron: "23 2 * * *"

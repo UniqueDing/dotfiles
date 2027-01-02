@@ -17,6 +17,7 @@ command -v git >/dev/null
 command -v python3 >/dev/null
 [ "$(id -u)" -ne 0 ] || { echo "Homebrew bottle jobs must not run as root" >&2; exit 1; }
 export HOMEBREW_NO_AUTO_UPDATE=1 HOMEBREW_NO_INSTALL_CLEANUP=1
+export HOMEBREW_NO_AUTOREMOVE=1
 
 case "$(uname -s):$(uname -m)" in
   Darwin:arm64|Linux:x86_64) ;;
@@ -70,7 +71,7 @@ smoke() {
       "$prefix/bin/basic-memory" --version
       "$prefix/bin/bm" --version
       ;;
-    fcitx5)
+    fcitx5|fcitx5-gtk|fcitx5-qt)
       brew linkage --test "uniqueding/dotfiles/$name"
       brew test "uniqueding/dotfiles/$name"
       ;;

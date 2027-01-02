@@ -96,7 +96,7 @@ for path in "${packages[@]}"; do
         echo "Install was not recorded by Homebrew: $path" >&2
         exit 1
     fi
-    if [[ $name == fcitx5 ]]; then
+    if [[ $name == fcitx5 || $name == fcitx5-gtk || $name == fcitx5-qt ]]; then
         brew test "dotfiles/ci/$name"
     fi
 done

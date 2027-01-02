@@ -2,6 +2,7 @@ class Fcitx5Gtk < Formula
   desc "GTK 3 and GTK 4 input method modules for Fcitx 5"
   homepage "https://github.com/fcitx/fcitx5-gtk"
   url "https://download.fcitx-im.org/fcitx5/fcitx5-gtk/fcitx5-gtk-5.1.8.tar.zst"
+  version "5.1.8"
   sha256 "30624b941effec61e45c6f3e7012ae819c9f8809e34ee8bc39eba9d237bf6b11"
   license "LGPL-2.1-or-later"
 

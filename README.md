@@ -85,8 +85,9 @@ lacks it. Keep toolkit-matched GTK and Qt input modules; the optional Qt setting
 GUI, Mozc and Chinese Addons are not part of this formula.
 
 For Linux apps built against Homebrew's toolkits, `Formula/fcitx5-gtk.rb`
-(GTK 3/4) and `Formula/fcitx5-qt.rb` (Qt 5/6) are optional source builds.
-They are not installed by the profiles or updated by the Fcitx CI job.
+(GTK 3/4) and `Formula/fcitx5-qt.rb` (Qt 5/6) are optional. CI checks their
+signed releases independently and builds Linux x86_64 bottles in the same
+update PR as Fcitx 5. The desktop profiles do not install them by default.
 Use the following settings **only for the matching application**, not in
 your shell profile. System and bundled toolkits can have incompatible GLib,
 Qt or C++ runtimes.
@@ -171,7 +172,7 @@ existing npm/uv installations, which are not removed. Boxes uses the official
 
 **Build Homebrew bottles** runs before opening the update PR. CI creates
 a temporary tap, builds on Linux x86_64 and macOS 26 Apple Silicon, reinstalls
-each bottle and checks its CLI. CI includes the checksums in the same PR as
+each bottle and checks its CLI or loads its input modules. CI includes the checksums in the same PR as
 the source updates and publishes the archives to GitHub Releases. Pull the
 merged changes and run `bash build.sh update` to use them. No permanent tap is required.
 Homebrew may build from source for an incompatible prefix or platform.

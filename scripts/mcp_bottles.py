@@ -9,7 +9,8 @@ import re
 FORMULAE = Path(__file__).resolve().parents[1] / "Formula"
 COMMON = ("basic-memory", "codegraph", "firefox-mcp")
 TARGETS = {
-    "ubuntu-24.04": ("x86_64_linux", (*COMMON, "boxes-mcp", "computer-use-linux", "fcitx5")),
+    "ubuntu-24.04": ("x86_64_linux", (*COMMON, "boxes-mcp", "computer-use-linux",
+                                     "fcitx5", "fcitx5-gtk", "fcitx5-qt")),
     "macos-26": ("arm64_tahoe", (*COMMON, "peekaboo")),
 }
 BLOCK = re.compile(r"^  bottle do\n.*?^  end\n\n", re.M | re.S)

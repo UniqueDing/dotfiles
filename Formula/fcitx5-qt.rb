@@ -2,6 +2,7 @@ class Fcitx5Qt < Formula
   desc "Fcitx 5 Qt input context plugins"
   homepage "https://github.com/fcitx/fcitx5-qt"
   url "https://download.fcitx-im.org/fcitx5/fcitx5-qt/fcitx5-qt-5.1.17.tar.zst"
+  version "5.1.17"
   sha256 "47e5ca4b93489b60e3f51c464b06c15bc9c2447d83a224c6709e5333f7a1df8a"
   license all_of: ["BSD-3-Clause", "LGPL-2.1-or-later"]
 
