@@ -17,7 +17,7 @@ on:
         type: boolean
         default: false
       force:
-        description: Rebuild all MCP bottles in the same update PR
+        description: Rebuild all Linux and macOS bottles in the same update PR
         type: boolean
         default: false
 
@@ -46,7 +46,9 @@ jobs:
         with:
           stable: true
       - name: Check updater
-        run: python3 -m unittest discover -b -s scripts/tests -p 'test_*.py'
+        run: |
+          python3 -m unittest discover -b -s scripts/tests -p 'test_*.py'
+          TMPDIR="$RUNNER_TEMP" bash scripts/tests/test_rime.sh
       - name: Check upstream releases in a disposable tap
         env:
           HOMEBREW_NO_AUTO_UPDATE: "1"
@@ -69,6 +71,7 @@ jobs:
           python3 scripts/update_casks.py "$tap/Casks" "${args[@]}" || status=1
           python3 scripts/update_mcp.py "${args[@]}" || status=1
           python3 scripts/update_formulae.py "${args[@]}" || status=1
+          python3 scripts/update_fcitx.py "${args[@]}" || status=1
           exit "$status"
       - name: Plan builds from the updated sources
         id: plan
@@ -172,8 +175,8 @@ jobs:
           add-paths: |
             Casks/*.rb
             Formula/*.rb
-          commit-message: "chore: update Homebrew packages and MCP bottles"
-          title: "chore: update Homebrew packages and MCP bottles"
+          commit-message: "chore: update Homebrew packages and bottles"
+          title: "chore: update Homebrew packages and bottles"
           body: |
             CI merges only after installing the changed packages on their target platforms.
             A failed installation leaves this PR open for review. GUI startup is not tested.
@@ -186,7 +189,7 @@ jobs:
         run: |
           test -n "$HEAD_SHA"
           gh release create "$RELEASE_TAG" "$RUNNER_TEMP"/dist/*.tar.gz \
-            --target "$HEAD_SHA" --latest=false --title "MCP bottles $RELEASE_TAG" \
+            --target "$HEAD_SHA" --latest=false --title "Homebrew bottles $RELEASE_TAG" \
             --notes "Homebrew bottles built and tested for $HEAD_SHA."
 
   install:

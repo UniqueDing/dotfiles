@@ -1,4 +1,4 @@
-name: Build MCP bottles
+name: Build Homebrew bottles
 
 on:
   workflow_call:

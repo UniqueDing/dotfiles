@@ -70,6 +70,10 @@ smoke() {
       "$prefix/bin/basic-memory" --version
       "$prefix/bin/bm" --version
       ;;
+    fcitx5)
+      brew linkage --test "uniqueding/dotfiles/$name"
+      brew test "uniqueding/dotfiles/$name"
+      ;;
     *) "$prefix/bin/$name" --help ;;
   esac
 }

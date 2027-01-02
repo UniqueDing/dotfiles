@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Plan MCP builds and verify Homebrew bottle metadata before publishing."""
+"""Plan local formula builds and verify Homebrew bottle metadata before publishing."""
 import argparse
 import hashlib
 import json
@@ -9,7 +9,7 @@ import re
 FORMULAE = Path(__file__).resolve().parents[1] / "Formula"
 COMMON = ("basic-memory", "codegraph", "firefox-mcp")
 TARGETS = {
-    "ubuntu-24.04": ("x86_64_linux", (*COMMON, "boxes-mcp", "computer-use-linux")),
+    "ubuntu-24.04": ("x86_64_linux", (*COMMON, "boxes-mcp", "computer-use-linux", "fcitx5")),
     "macos-26": ("arm64_tahoe", (*COMMON, "peekaboo")),
 }
 BLOCK = re.compile(r"^  bottle do\n.*?^  end\n\n", re.M | re.S)
