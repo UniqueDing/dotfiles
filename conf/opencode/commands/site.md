@@ -12,11 +12,11 @@ Manage AI web documents: $ARGUMENTS
 - "stop": clarify whether the request concerns one document or the shared server.
   Do not stop all documents when only one should be disabled; do not delete files.
 
-Caddy and ~/.config/caddy/Caddyfile are managed by Nix/Home Manager.
-On Linux, use systemctl --user with ai-docs-caddy.service.
-On macOS, use launchctl with gui/$(id -u)/org.nix-community.home.ai-docs-caddy;
-the plist is ~/Library/LaunchAgents/org.nix-community.home.ai-docs-caddy.plist.
-Do not use systemctl on macOS or launchctl on Linux.
+Caddy is installed by Homebrew; `bash build.sh services install` manages ~/.config/caddy/Caddyfile.
+On Linux and macOS, use `bash build.sh services status ai-docs-caddy` in dotfiles
+to check the Brew service. `bash build.sh services start ai-docs-caddy` links
+the Caddyfile and starts it. If a legacy service is already serving the site,
+leave it running; don't switch service managers when publishing a document.
 
 Check configuration, existing services, and ports before changes. Do not move
 legacy sites or disrupt other documents. Validate Caddy configuration before a

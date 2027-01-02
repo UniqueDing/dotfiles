@@ -45,8 +45,8 @@
   Do not link served files to private paths outside this directory.
 - Prefer static HTML, JavaScript, JSON, and CSV. Use /tmp only for temporary work;
   persist final deliverables before completion.
-- Caddy is managed by Nix/Home Manager: ~/.config/caddy/Caddyfile, Linux user service
-  ai-docs-caddy.service, or macOS LaunchAgent org.nix-community.home.ai-docs-caddy.
+- Caddy uses ~/.config/caddy/Caddyfile. The dotfiles `ai-docs-caddy` commands
+  delegate to `brew services` on Linux and macOS. Leave active legacy jobs running.
 - Default to http://127.0.0.1:18800/<project-name>/. Obtain approval before enabling
   LAN/public access or adding a backend. Never stop the shared server for one document.
 - Check the shared listener before publishing: it currently allows LAN access on
