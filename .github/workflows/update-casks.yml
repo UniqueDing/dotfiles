@@ -1,0 +1,239 @@
+name: Update Homebrew casks and formulae
+
+on:
+  push:
+    branches: [master]
+    paths:
+      - "Formula/*.rb"
+      - "scripts/build_mcp_bottles.sh"
+      - "scripts/mcp_bottles.py"
+      - ".github/workflows/mcp-bottles.yml"
+  schedule:
+    - cron: "23 2 * * *"
+  workflow_dispatch:
+    inputs:
+      check_only:
+        description: Check versions without downloading installers or creating a PR
+        type: boolean
+        default: false
+      force:
+        description: Rebuild all Linux and macOS bottles in the same update PR
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: update-linux-casks
+  cancel-in-progress: false
+
+jobs:
+  update:
+    if: github.ref_type == 'branch' && github.ref_name == github.event.repository.default_branch
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    outputs:
+      source_tree: ${{ steps.plan.outputs.tree }}
+      matrix_jobs: ${{ steps.plan.outputs.matrix_jobs }}
+      release_tag: ${{ steps.plan.outputs.release_tag }}
+      changed: ${{ steps.plan.outputs.changed }}
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - uses: Homebrew/actions/setup-homebrew@7cd5f286fe2cc98357930c0e4d294b1e0239d472
+        with:
+          stable: true
+      - name: Check updater
+        run: |
+          python3 -m unittest discover -b -s scripts/tests -p 'test_*.py'
+          TMPDIR="$RUNNER_TEMP" bash scripts/tests/test_rime.sh
+      - name: Check upstream releases in a disposable tap
+        env:
+          HOMEBREW_NO_AUTO_UPDATE: "1"
+          HOMEBREW_NO_INSTALL_FROM_API: "1"
+          HOMEBREW_DEVELOPER: "1"
+          CHECK_ONLY: ${{ inputs.check_only }}
+        run: |
+          XDG_CONFIG_HOME="$(mktemp -d)"
+          export XDG_CONFIG_HOME
+          tap="$(brew --repository)/Library/Taps/dotfiles/homebrew-ci"
+          mkdir -p "$(dirname "$tap")"
+          mkdir "$tap"
+          trap 'rm -rf -- "$tap" "$XDG_CONFIG_HOME"' EXIT
+          git init -q "$tap"
+          cp -R Casks "$tap/"
+          brew trust --tap dotfiles/ci
+          args=()
+          if [[ "$CHECK_ONLY" == true ]]; then args+=(--check); fi
+          status=0
+          python3 scripts/update_casks.py "$tap/Casks" "${args[@]}" || status=1
+          python3 scripts/update_mcp.py "${args[@]}" || status=1
+          python3 scripts/update_formulae.py "${args[@]}" || status=1
+          python3 scripts/update_fcitx.py "${args[@]}" || status=1
+          exit "$status"
+      - name: Plan builds from the updated sources
+        id: plan
+        if: ${{ !inputs.check_only }}
+        env:
+          FORCE: ${{ inputs.force }}
+        run: |
+          git diff --check
+          for file in Casks/*.rb Formula/*.rb; do ruby -c "$file"; done
+          args=()
+          if [[ "$FORCE" == true ]]; then args+=(--force); fi
+          jobs=$(python3 scripts/mcp_bottles.py plan "${args[@]}")
+          echo "matrix_jobs=$jobs" >> "$GITHUB_OUTPUT"
+          echo "release_tag=mcp-bottles-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT" >> "$GITHUB_OUTPUT"
+          git add -u -- Casks Formula
+          echo "tree=$(git write-tree)" >> "$GITHUB_OUTPUT"
+          if [[ "$jobs" != '[]' ]] || ! git diff --cached --quiet; then
+            echo "changed=true" >> "$GITHUB_OUTPUT"
+          fi
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        if: steps.plan.outputs.changed == 'true'
+        with:
+          name: package-sources
+          path: |
+            Casks/*.rb
+            Formula/*.rb
+          if-no-files-found: error
+          retention-days: 7
+
+  bottles:
+    needs: update
+    if: needs.update.outputs.changed == 'true' && needs.update.outputs.matrix_jobs != '[]'
+    uses: ./.github/workflows/mcp-bottles.yml
+    with:
+      matrix_jobs: ${{ needs.update.outputs.matrix_jobs }}
+      release_tag: ${{ needs.update.outputs.release_tag }}
+      source_tree: ${{ needs.update.outputs.source_tree }}
+
+  package:
+    needs: [update, bottles]
+    if: >-
+      !cancelled() && needs.update.result == 'success' && needs.update.outputs.changed == 'true' &&
+      (needs.bottles.result == 'success' ||
+       (needs.bottles.result == 'skipped' && needs.update.outputs.matrix_jobs == '[]'))
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+      pull-requests: write
+    outputs:
+      number: ${{ steps.pr.outputs.pull-request-number }}
+      head: ${{ steps.pr.outputs.pull-request-head-sha }}
+      tree: ${{ steps.validate.outputs.tree }}
+      runners: ${{ steps.validate.outputs.runners }}
+    env:
+      RELEASE_TAG: ${{ needs.update.outputs.release_tag }}
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+        with:
+          name: package-sources
+      - name: Require the same sources used by the build
+        env:
+          EXPECTED_TREE: ${{ needs.update.outputs.source_tree }}
+        run: |
+          git add -u -- Casks Formula
+          test "$(git write-tree)" = "$EXPECTED_TREE"
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+        if: needs.bottles.result == 'success'
+        with:
+          pattern: mcp-*
+          path: ${{ runner.temp }}/dist
+          merge-multiple: true
+      - name: Include verified bottle checksums in the source update
+        if: needs.bottles.result == 'success'
+        env:
+          JOBS: ${{ needs.update.outputs.matrix_jobs }}
+        run: |
+          python3 scripts/mcp_bottles.py prepare "$RUNNER_TEMP/dist" \
+            "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/releases/download/$RELEASE_TAG" "$JOBS"
+      - name: Validate the combined change
+        id: validate
+        run: |
+          test "$(python3 scripts/mcp_bottles.py plan)" = '[]'
+          git diff --check HEAD
+          for file in Casks/*.rb Formula/*.rb; do ruby -c "$file"; done
+          runners='["ubuntu-24.04"]'
+          if ! git diff --quiet HEAD -- Formula/peekaboo.rb 'Casks/*-macos.rb'; then
+            runners='["ubuntu-24.04","macos-26"]'
+          fi
+          echo "runners=$runners" >> "$GITHUB_OUTPUT"
+          git add -u -- Casks Formula
+          echo "tree=$(git write-tree)" >> "$GITHUB_OUTPUT"
+      - name: Open or refresh the update PR
+        id: pr
+        uses: peter-evans/create-pull-request@e5b5aa8e18f676760a46ca8f5678522165749f77 # v8
+        with:
+          branch: automation/linux-casks
+          delete-branch: true
+          add-paths: |
+            Casks/*.rb
+            Formula/*.rb
+          commit-message: "chore: update Homebrew packages and bottles"
+          title: "chore: update Homebrew packages and bottles"
+          body: |
+            CI merges only after installing the changed packages on their target platforms.
+            A failed installation leaves this PR open for review. GUI startup is not tested.
+            After merging, pull the changes and run `bash build.sh update`.
+      - name: Publish tested bottles against the combined PR commit
+        if: needs.bottles.result == 'success'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          HEAD_SHA: ${{ steps.pr.outputs.pull-request-head-sha }}
+        run: |
+          test -n "$HEAD_SHA"
+          gh release create "$RELEASE_TAG" "$RUNNER_TEMP"/dist/*.tar.gz \
+            --target "$HEAD_SHA" --latest=false --title "Homebrew bottles $RELEASE_TAG" \
+            --notes "Homebrew bottles built and tested for $HEAD_SHA."
+
+  install:
+    needs: package
+    if: >-
+      !cancelled() && needs.package.result == 'success' &&
+      needs.package.outputs.number != '' && needs.package.outputs.head != ''
+    strategy:
+      fail-fast: false
+      matrix:
+        runner: ${{ fromJSON(needs.package.outputs.runners) }}
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          ref: ${{ needs.package.outputs.head }}
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Require the exact generated package tree
+        env:
+          EXPECTED_TREE: ${{ needs.package.outputs.tree }}
+        run: test "$(git rev-parse HEAD^{tree})" = "$EXPECTED_TREE"
+      - uses: Homebrew/actions/setup-homebrew@7cd5f286fe2cc98357930c0e4d294b1e0239d472
+        with:
+          stable: true
+      - name: Install changed packages
+        run: bash scripts/test_brew_updates.sh "$GITHUB_SHA"
+
+  merge:
+    needs: [package, install]
+    if: "!cancelled() && needs.package.result == 'success' && needs.install.result == 'success'"
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+      pull-requests: write
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          persist-credentials: false
+      - name: Merge versions and bottle checksums together
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR_NUMBER: ${{ needs.package.outputs.number }}
+          PR_HEAD: ${{ needs.package.outputs.head }}
+          EXPECTED_TREE: ${{ needs.package.outputs.tree }}
+        run: bash scripts/merge_brew_pr.sh automation/linux-casks
